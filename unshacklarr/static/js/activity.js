@@ -739,6 +739,13 @@ $("#dock").addEventListener("click", (e) => {  // the bar's line opens or folds 
 document.addEventListener("click", (e) => {  // a click beside the open output folds it (not one in a dialog it opened)
   if ($("#dock").classList.contains("open") && !$("#dock").contains(e.target) && !e.target.closest("dialog, .toast")) closeSheet();
 });
+/* A line of an error; Unshackle 7's "(ref 3fa9c1)" in it opens its log at that error. */
+function withRef(text) {
+  const ref = /\(ref ([0-9a-f]{6,})\)/.exec(text)?.[1];
+  if (!ref) return el("span", { textContent: text });
+  return el("span", {}, text.replace(/\s*\(ref [0-9a-f]{6,}\)/, ""), " ",
+    el("button", { type: "button", className: "ref-link", textContent: `ref ${ref}`, title: "Show it in Unshackle's log", onclick: () => showServeLog(ref) }));
+}
 /* The same, as round icon buttons for a job's card (the common tooltip says what each does). */
 const ACT_ICONS = {
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>', import: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
@@ -855,7 +862,7 @@ function runBody(c) {
     } else parts.push(el("div", { className: `cd-note ${note[0]}` }, el("b", { textContent: note[1] }),
       ...[c.cause, c.detail, c.ended ? `Took ${duration(new Date(c.ended) - started)}` : "",
         checksNote(c)]
-        .filter(Boolean).map((t) => el("span", { textContent: t }))));
+        .filter(Boolean).map(withRef)));
   }
   if (c.tracks?.length) {
     // Unshackle's own order, part by part: video, audio, subtitles, chapters

@@ -160,17 +160,21 @@ async function restartUnshackle() {
   try { renderUnshackleStatus(await api("/api/unshackle/restart", { method: "POST", signal: AbortSignal.timeout(120000) })); toast("unshackle restarted"); }
   catch (e) { toast(e.message, true); loadUnshackleStatus(); }
 }
-async function showServeLog() {
+async function showServeLog(ref = "") {  // ref: an error's, its lines in yellow
   let log;
   try { ({ log } = await api("/api/unshackle/log")); } catch (e) { return toast(e.message, true); }
+  const found = ref && log.split("\n").some((l) => l.includes(ref));
   showTab("log");
   picked_run = "serve";
+  renderDock(null);  // a download's bar would hide the log and still name that download, its buttons too
+  $("#cd-foot").replaceChildren();
+  $("#cd-top-title").textContent = "unshackle serve";
   $("#con").classList.add("open");
   $("#cd-main").replaceChildren(el("div", { className: "cd-head" }, el("div", {}, el("h3", { textContent: "unshackle serve" }),
-    el("small", { textContent: "Its log, last lines" }))));
+    el("small", { textContent: !ref ? "Its log, last lines" : found ? `Error ref ${ref}, in yellow` : `Error ref ${ref}: not in its last lines` }))));
   $("#cd-raw").hidden = false;
   $("#cd-raw").open = true;
-  if (openTerm()) { termFor = "serve"; term.write(log.replaceAll("\n", "\r\n")); }
+  if (openTerm()) { termFor = "serve"; term.write(log.split("\n").map((l) => ref && l.includes(ref) ? `\x1b[33m${l}\x1b[0m` : l).join("\r\n")); }
   document.querySelectorAll(".crow").forEach((r) => r.classList.remove("sel"));
 }
 
