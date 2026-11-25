@@ -258,6 +258,7 @@
  "Amount of tracks to download concurrently.": [],
  "An API token is 30 letters and digits": [],
  "An address like slack://…": [],
+ "An address starting with http:// or https://": [],
  "An address starting with http:// or https://, without a user name": [],
  "An answer is reused until it is older than this, unless the file changed.": [],
  "An app password is safer than your account's password.": [],
@@ -300,6 +301,7 @@
  "Archival": [],
  "ArrowDown": [],
  "ArrowUp": [],
+ "As Sonarr reaches it, e.g. http://unshacklarr:8788 on a shared Docker network.": [],
  "As shown on Discord, and on a phone (this device, ntfy, Telegram, Pushover…).": [],
  "As the main one": [],
  "Ask again after": [],
@@ -503,8 +505,10 @@
  "Computer": [],
  "Confirm new password": [],
  "Confirm password": [],
+ "Connect": [],
  "Connect Sonarr": [],
  "Connect Unshackle": [],
+ "Connect again": [],
  "Connected": [],
  "Connected to Sonarr {0}": [
   "version"
@@ -512,6 +516,7 @@
  "Connected to Unshackle ({0} services)": [
   "services"
  ],
+ "Connecting…": [],
  "Connection": [],
  "Connections": [],
  "Continue with best available quality if requested resolutions are not available.": [],
@@ -783,6 +788,7 @@
  "Episode titles are blurred in the Schedule, on series pages and in Catch up. Click or tap a title to show it. A series can change this in its Settings tab.": [],
  "Episode titles hidden": [],
  "Episode titles shown": [],
+ "EpisodeFileDelete": [],
  "EpisodeRun | None": [],
  "Episodes": [],
  "Episodes in orange can be downloaded again to replace Sonarr's file": [],
@@ -791,6 +797,12 @@
  "Episodes split into parts": [],
  "Episodes that aired, are monitored and have no file in Sonarr, for the series Unshackle downloads. The automatic sync only looks at recent ones.": [],
  "Episodes your series are still missing": [],
+ "Error ref {0}, in yellow": [
+  "ref"
+ ],
+ "Error ref {0}: not in its last lines": [
+  "ref"
+ ],
  "Errors since it started": [],
  "Escape": [],
  "Español": [],
@@ -997,6 +1009,7 @@
  "Include forced subtitle tracks.": [],
  "Install the ntfy app and subscribe to a topic. Pick a name that is hard to guess: anyone who knows it can read your messages.": [],
  "Installed": [],
+ "Instant updates": [],
  "Interface": [],
  "Interrupted": [],
  "Interrupted: Unshacklarr stopped during it": [],
@@ -1419,6 +1432,7 @@
   "e"
  ],
  "Not checked yet.": [],
+ "Not connected": [],
  "Not delivered": [],
  "Not downloaded by Unshackle": [],
  "Not found here: {0}. Is the library mounted in Unshacklarr's container, in this folder?": [
@@ -1903,6 +1917,7 @@
   "key",
   "season"
  ],
+ "SeriesAdd": [],
  "Server": [],
  "Server, if not ntfy.sh": [],
  "Service": [],
@@ -1947,6 +1962,7 @@
  "Shaka Packager": [],
  "Show": [],
  "Show changes": [],
+ "Show it in Unshackle's log": [],
  "Show me": [],
  "Show more": [],
  "Show name in file names": [],
@@ -2034,6 +2050,9 @@
  "Sonarr numbers it {0}: this series' Numbering settings map it there": [
   "sxxeyy"
  ],
+ "Sonarr refused it: {0}": [
+  "why or r.status_code"
+ ],
  "Sonarr refused the API key": [],
  "Sonarr refused the import ({0}): asked again ({1} of {2})": [
   "r.status_code",
@@ -2057,6 +2076,7 @@
   "Path(c['path']).name",
   "c['quality']['quality']['name']"
  ],
+ "Sonarr tells Unshacklarr at once when an episode is imported or deleted, or a series is added, instead of waiting for the next sync.": [],
  "Sonarr up: {0} · Unshackle up: {1}": [
   "health['sonarr'].get('ok')",
   "health['unshackle'].get('ok')"
@@ -2572,6 +2592,7 @@
  "Unreleased": [],
  "Unsaved changes": [],
  "Unshacklarr": [],
+ "Unshacklarr address": [],
  "Unshacklarr can't be reached: {0}": [
   "e.message"
  ],
@@ -2705,6 +2726,7 @@
   "conf.parts"
  ],
  "Warn after": [],
+ "Warning:": [],
  "Warnings": [],
  "Weak": [],
  "WebDAV": [],
@@ -2772,6 +2794,7 @@
  "Widevine and PlayReady devices": [],
  "Widevine, pywidevine serve": [],
  "With -r HYBRID, make Dolby Vision from the HDR10+ metadata when a title has no Dolby Vision track.": [],
+ "Wrong or missing token": [],
  "Wrong passphrase, or the file is damaged": [],
  "Wrong password": [],
  "Wrong serve: dashboard: key:": [],
@@ -2857,6 +2880,7 @@
   "ago(r.seriesChecked[eps[0].tvdbId])"
  ],
  "childList": [],
+ "codec's private data does not match. Both have the same length": [],
  "command for this series, and the profiles to log in with.": [],
  "command. Each level adds its options to the level before it. When both set the same option, the later level wins.": [],
  "completed": [],
@@ -3041,6 +3065,9 @@
   "n.quiet.from",
   "n.quiet.to"
  ],
+ "ref {0}": [
+  "ref"
+ ],
  "release time": [],
  "remote server": [],
  "remote server {0}": [
@@ -3144,6 +3171,9 @@
  ],
  "tvdbId must be a number": [],
  "two weeks before": [],
+ "ub-state {0}": [
+  "h.connected ? \"ok\" : \"\""
+ ],
  "unshacklarr.episodeColumns": [],
  "unshacklarr@example.com": [],
  "unshackle": [],
@@ -4110,6 +4140,10 @@
  ],
  "⚠ No CDM for this service": [],
  "✓ Changed": [],
+ "✓ Connected": [],
+ "✓ Connected · heard {0}": [
+  "ago(h.heard)"
+ ],
  "✓ Delivered": [],
  "✓ Delivered: look for it, then Add.": [],
  "✓ Imported": [],

@@ -2262,5 +2262,21 @@
  "the next episode comes 0 to 600 minutes later": "l'épisode suivant arrive de 0 à 600 minutes plus tard",
  "the next episode comes a whole number of minutes later": "l'épisode suivant arrive un nombre entier de minutes plus tard",
  "Not monitored in {0}": "Non surveillée dans {0}",
- "Nothing downloads by itself: monitor it there.": "Rien ne se télécharge tout seul : surveillez-la là-bas."
+ "Nothing downloads by itself: monitor it there.": "Rien ne se télécharge tout seul : surveillez-la là-bas.",
+ "Instant updates": "Mises à jour instantanées",
+ "Sonarr tells Unshacklarr at once when an episode is imported or deleted, or a series is added, instead of waiting for the next sync.": "Sonarr prévient Unshacklarr dès qu'un épisode est importé ou supprimé, ou qu'une série est ajoutée, sans attendre la prochaine synchro.",
+ "Unshacklarr address": "Adresse d'Unshacklarr",
+ "As Sonarr reaches it, e.g. http://unshacklarr:8788 on a shared Docker network.": "Telle que Sonarr la joint, p. ex. http://unshacklarr:8788 sur un réseau Docker partagé.",
+ "An address starting with http:// or https://": "Une adresse qui commence par http:// ou https://",
+ "Connect": "Connecter",
+ "Connect again": "Reconnecter",
+ "Connecting…": "Connexion…",
+ "Not connected": "Non connecté",
+ "✓ Connected": "✓ Connecté",
+ "✓ Connected · heard {0}": "✓ Connecté · dernier signal {0}",
+ "Sonarr refused it: {0}": "Sonarr l'a refusé : {0}",
+ "Wrong or missing token": "Jeton absent ou faux",
+ "Show it in Unshackle's log": "Le voir dans le journal d'Unshackle",
+ "Error ref {0}, in yellow": "Erreur ref {0}, en jaune",
+ "Error ref {0}: not in its last lines": "Erreur ref {0} : absente des dernières lignes"
 }

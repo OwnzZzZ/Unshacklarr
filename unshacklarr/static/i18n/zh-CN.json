@@ -2281,5 +2281,21 @@
  "the next episode comes 0 to 600 minutes later": "下一集在 0 到 600 分钟后",
  "the next episode comes a whole number of minutes later": "下一集在整数分钟后",
  "Not monitored in {0}": "未在 {0} 中监控",
- "Nothing downloads by itself: monitor it there.": "不会自动下载：请在那里开启监控。"
+ "Nothing downloads by itself: monitor it there.": "不会自动下载：请在那里开启监控。",
+ "Instant updates": "即时更新",
+ "Sonarr tells Unshacklarr at once when an episode is imported or deleted, or a series is added, instead of waiting for the next sync.": "剧集被导入或删除、或添加了新剧时，Sonarr 会立即通知 Unshacklarr，无需等待下次同步。",
+ "Unshacklarr address": "Unshacklarr 地址",
+ "As Sonarr reaches it, e.g. http://unshacklarr:8788 on a shared Docker network.": "Sonarr 访问它所用的地址，例如共享 Docker 网络中的 http://unshacklarr:8788。",
+ "An address starting with http:// or https://": "以 http:// 或 https:// 开头的地址",
+ "Connect": "连接",
+ "Connect again": "重新连接",
+ "Connecting…": "正在连接…",
+ "Not connected": "未连接",
+ "✓ Connected": "✓ 已连接",
+ "✓ Connected · heard {0}": "✓ 已连接 · 最近通知 {0}",
+ "Sonarr refused it: {0}": "Sonarr 拒绝了：{0}",
+ "Wrong or missing token": "令牌缺失或错误",
+ "Show it in Unshackle's log": "在 Unshackle 日志中查看",
+ "Error ref {0}, in yellow": "错误 ref {0}，以黄色显示",
+ "Error ref {0}: not in its last lines": "错误 ref {0}：不在最近的日志行中"
 }

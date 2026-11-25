@@ -2274,5 +2274,21 @@
  "the next episode comes 0 to 600 minutes later": "следующая серия выходит через 0–600 минут",
  "the next episode comes a whole number of minutes later": "следующая серия выходит через целое число минут",
  "Not monitored in {0}": "Не отслеживается в {0}",
- "Nothing downloads by itself: monitor it there.": "Ничего не скачивается само: включите отслеживание там."
+ "Nothing downloads by itself: monitor it there.": "Ничего не скачивается само: включите отслеживание там.",
+ "Instant updates": "Мгновенные обновления",
+ "Sonarr tells Unshacklarr at once when an episode is imported or deleted, or a series is added, instead of waiting for the next sync.": "Sonarr сразу сообщает Unshacklarr, когда эпизод импортирован или удалён или добавлен сериал, не дожидаясь следующей синхронизации.",
+ "Unshacklarr address": "Адрес Unshacklarr",
+ "As Sonarr reaches it, e.g. http://unshacklarr:8788 on a shared Docker network.": "Как его видит Sonarr, например http://unshacklarr:8788 в общей сети Docker.",
+ "An address starting with http:// or https://": "Адрес, начинающийся с http:// или https://",
+ "Connect": "Подключить",
+ "Connect again": "Подключить снова",
+ "Connecting…": "Подключение…",
+ "Not connected": "Не подключено",
+ "✓ Connected": "✓ Подключено",
+ "✓ Connected · heard {0}": "✓ Подключено · последний сигнал {0}",
+ "Sonarr refused it: {0}": "Sonarr отказал: {0}",
+ "Wrong or missing token": "Токен отсутствует или неверен",
+ "Show it in Unshackle's log": "Показать в журнале Unshackle",
+ "Error ref {0}, in yellow": "Ошибка ref {0}, выделена жёлтым",
+ "Error ref {0}: not in its last lines": "Ошибка ref {0}: нет в последних строках"
 }

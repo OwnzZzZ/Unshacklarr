@@ -6,6 +6,18 @@ Every change worth knowing, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Instant updates.** One click in Settings › Sonarr adds Unshacklarr to Sonarr's connections: an episode it imports
+  from elsewhere leaves the queue, and a deleted file or an added series is looked at within a minute, not at the next sync.
+- **An error's ref opens Unshackle's log.** Unshackle 7 tags its errors with a ref: in Activity, it opens Unshackle's
+  log with that error's lines in yellow.
+
+### Fixed
+
+- **The download's bar goes with it.** Waiting in downloads, Stats and Unshackle's log no longer keep the last
+  download's bar at the bottom of Activity.
+
 ## [1.6.0] - 2026-11-25
 
 Long jobs you can steer while they run, proxies that hold, ready for Unshackle 7, and a security update of
