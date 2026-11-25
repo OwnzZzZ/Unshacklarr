@@ -938,6 +938,7 @@ body.gated > :not(.gate):not(.toasts) { display: none !important; }
   border: 1px solid var(--line); color: var(--accent); flex: none; }
 .dock svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .dock .d-mid { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.dock[hidden] { display: none; }  /* its display: flex would keep it, naming the last download, on Stats or a log */
 .dock .d-ico, .dock .d-mid { cursor: pointer; }  /* the line opens the output too */
 .dock .d-l1 { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .dock .d-l1 b { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; white-space: nowrap; }
@@ -1778,3 +1779,4 @@ input[type=time]:focus:not(.bad) { border-color: var(--accent); box-shadow: 0 0 
 /* Cookies: files Unshackle cannot write */
 .ck-locked { margin: 0; padding-left: 1.2em; }
 .ck-locked code { word-break: break-all; }
+.ref-link { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-family: ui-monospace, Menlo, monospace; cursor: pointer; text-decoration: underline dotted; }  /* an error's ref: its lines in Unshackle's log */
