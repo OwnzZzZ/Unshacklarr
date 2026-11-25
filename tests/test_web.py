@@ -5,6 +5,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
+import responses
 from aiohttp import client_exceptions
 
 
@@ -2917,3 +2918,63 @@ def test_files_unshackle_cannot_write_are_listed(tmp_path, monkeypatch):
     if os.access(locked, os.W_OK):  # root writes anything: nothing to see
         return
     assert web.unwritable_files(cookies_dir) == [str(locked)]
+
+
+def test_sonarr_webhook_needs_its_token_and_drops_an_episode_imported_from_elsewhere(tmp_path, monkeypatch):
+    import asyncio
+    from aiohttp.test_utils import TestClient, TestServer
+    monkeypatch.setenv("UNSHACKLARR_DATA", str(tmp_path))
+    import unshacklarr.sync
+    import unshacklarr.web
+    sync = importlib.reload(unshacklarr.sync)
+    web = importlib.reload(unshacklarr.web)
+    config = web.read_config()
+    config["auth"]["hook_token"] = "tok"
+    web.write_config(config)
+    sync.waiting.update({11: {"id": "waiting-11", "tvdbId": 1, "sxxeyy": "S01E01"},  # the main Sonarr's
+                         12: {"id": "waiting-12", "tvdbId": 1, "sxxeyy": "S01E02", "replace": True}})  # queued to replace
+    cancelled, swept = [], []
+    monkeypatch.setattr(sync, "cancel_queued", lambda card: cancelled.append(card["id"]))
+    monkeypatch.setattr(web, "sweep_soon", lambda: swept.append(1))
+    monkeypatch.setattr(sync, "read_file", lambda: {"series": {1: {"service": "M6"}}})
+
+    async def go():
+        async with TestClient(TestServer(web.app)) as client:
+            post = lambda body, token="tok", q="": client.post(f"/api/sonarr/webhook{q}", json=body, headers={web.HOOK_HEADER: token})
+            refused = (await post({"eventType": "Test"}, token="nope")).status
+            imported = (await post({"eventType": "Download", "episodes": [{"id": 11}, {"id": 12}]})).status
+            other = (await post({"eventType": "Download", "episodes": [{"id": 11}]}, q="?sonarr=4K")).status
+            await post({"eventType": "EpisodeFileDelete", "deleteReason": "upgrade", "series": {"tvdbId": 1}})
+            await post({"eventType": "SeriesAdd", "series": {"tvdbId": 2}})  # not set up here: no sync
+            await post({"eventType": "EpisodeFileDelete", "deleteReason": "manual", "series": {"tvdbId": 1}})
+            return refused, imported, other
+
+    refused, imported, other = asyncio.run(go())
+    assert refused == 401 and imported == other == 200
+    assert cancelled == ["waiting-11"] and 11 not in sync.waiting and 12 in sync.waiting  # Replace keeps its place
+    assert swept == [1] and set(web.hook_heard) == {"", "4K"}
+
+
+@responses.activate
+def test_connecting_sonarr_adds_the_webhook_with_its_token(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setenv("UNSHACKLARR_DATA", str(tmp_path))
+    import unshacklarr.sync
+    import unshacklarr.web
+    sync = importlib.reload(unshacklarr.sync)
+    web = importlib.reload(unshacklarr.web)
+    sync.SONARRS["4K"] = {"name": "4K", "url": "http://sonarr4k:8989", "api_key": "k"}
+    schema = [{"implementation": "Webhook", "fields": [{"name": "url"}, {"name": "method", "value": 1}, {"name": "headers", "value": []}]}]
+    responses.get("http://sonarr4k:8989/api/v3/notification/schema", json=schema)
+    responses.get("http://sonarr4k:8989/api/v3/notification", json=[])
+    responses.post("http://sonarr4k:8989/api/v3/notification", json={"id": 3})
+    web.connect_sonarr("4K", "http://unshacklarr:8788/")
+    sent = json.loads(responses.calls[-1].request.body)
+    fields = {f["name"]: f["value"] for f in sent["fields"]}
+    assert fields["url"] == "http://unshacklarr:8788/api/sonarr/webhook?sonarr=4K"
+    assert fields["headers"] == [{"key": web.HOOK_HEADER, "value": web.read_config()["auth"]["hook_token"]}]
+    assert sent["name"] == "Unshacklarr" and sent["onDownload"] and sent["onSeriesAdd"] and sent["onEpisodeFileDelete"]
+    sync.SONARRS["4K"] = {"name": "4K", "url": "http://sonarr4k:8989", "api_key": "k"}  # saving the token reloaded them
+    responses.post("http://sonarr4k:8989/api/v3/notification", status=400, json=[{"errorMessage": "Unable to send test message"}])
+    with pytest.raises(ValueError, match="Unable to send test message"):
+        web.connect_sonarr("4K", "http://unshacklarr:8788")

@@ -28,7 +28,7 @@ import unicodedata
 import zlib
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
-from urllib.parse import urlencode, parse_qs, urlparse
+from urllib.parse import urlencode, parse_qs, quote, urlparse
 
 import apprise
 import requests
@@ -1842,6 +1842,122 @@ def other_sonarr_health(inst: dict) -> dict:
         return {"ok": True, "version": sonarr_status(inst["url"], inst["api_key"])}
     except (requests.RequestException, ValueError) as e:
         return {"ok": False, "error": f"Sonarr {inst['name']} is unreachable: {no_credentials(e)}"}
+
+
+HOOK_HEADER = "X-Unshacklarr-Token"
+HOOK_NAME = "Unshacklarr"  # the connection's name in Sonarr, Settings, Connect
+hook_heard: dict[str, str] = {}  # the last event from each Sonarr ("" the main one), since Unshacklarr started
+hook_sweep: asyncio.TimerHandle | None = None
+
+
+def hook_url(base: str, sonarr: str) -> str:
+    return f"{base.rstrip('/')}/api/sonarr/webhook" + (f"?sonarr={quote(sonarr)}" if sonarr else "")
+
+
+def connect_sonarr(sonarr: str, base: str) -> None:
+    """Unshacklarr's own connection in that Sonarr (Settings, Connect, Webhook): an episode imported, deleted or a
+    series added is told at once. Sonarr tests the address on save, so a wrong one is refused here, in its words."""
+    inst = sonarr_sync.SONARRS.get(sonarr) if sonarr else None
+    if sonarr and not inst:
+        raise ValueError(f"No Sonarr named {sonarr} in Settings, Sonarr")
+    config = read_config()
+    token = config["auth"].get("hook_token")
+    if not token:
+        token = config["auth"]["hook_token"] = secrets.token_urlsafe(32)
+        write_config(config)
+    with sonarr_sync.on_instance(inst):
+        url, headers = sonarr_sync.sonarr_url(), sonarr_sync.sonarr_headers()
+        get = lambda path: requests.get(f"{url}/api/v3/{path}", headers=headers, timeout=30)
+        schema = next(s for s in get("notification/schema").json() if s.get("implementation") == "Webhook")
+        values = {"url": hook_url(base, sonarr), "method": 1, "headers": [{"key": HOOK_HEADER, "value": token}]}
+        body = {**schema, "name": HOOK_NAME, "onDownload": True, "onSeriesAdd": True, "onEpisodeFileDelete": True,
+                "fields": [{**f, "value": values.get(f["name"], f.get("value"))} for f in schema["fields"]]}
+        mine = next((n for n in get("notification").json() if n.get("name") == HOOK_NAME), None)
+        r = (requests.put(f"{url}/api/v3/notification/{mine['id']}", json={**body, "id": mine["id"]}, headers=headers, timeout=60)
+             if mine else requests.post(f"{url}/api/v3/notification", json=body, headers=headers, timeout=60))
+    if not r.ok:
+        try:
+            answer = r.json()
+            why = "; ".join(str(e.get("errorMessage") or "") for e in answer) if isinstance(answer, list) else answer.get("message")
+        except ValueError:
+            why = r.text[:300]
+        raise ValueError(f"Sonarr refused it: {why or r.status_code}")
+
+
+def hook_state(sonarr: str) -> dict:
+    """Whether that Sonarr has Unshacklarr's connection, and when it last told something."""
+    inst = sonarr_sync.SONARRS.get(sonarr) if sonarr else None
+    with sonarr_sync.on_instance(inst):
+        found = requests.get(f"{sonarr_sync.sonarr_url()}/api/v3/notification", headers=sonarr_sync.sonarr_headers(), timeout=30).json()
+    mine = next((n for n in found if n.get("name") == HOOK_NAME), None)
+    address = next((f.get("value") for f in (mine or {}).get("fields") or [] if f.get("name") == "url"), "")
+    return {"connected": bool(mine), "address": address, "heard": hook_heard.get(sonarr)}
+
+
+def drop_imported(sonarr: str, episode_ids: list[int]) -> int:
+    """Episodes Sonarr just imported from elsewhere (an indexer): out of the queue before their turn, not downloaded
+    for nothing. Only waiting ones, of that Sonarr's jobs; one queued to replace its file keeps its place."""
+    dropped = 0
+    for episode_id in episode_ids:
+        card = sonarr_sync.waiting.get(episode_id)
+        if not card or card.get("replace"):
+            continue
+        job = sonarr_sync.running_jobs.get(card.get("batch") or "") or {}
+        if (job.get("sonarr") or "") != sonarr:
+            continue
+        sonarr_sync.waiting.pop(episode_id, None)
+        sonarr_sync.unqueued.add(episode_id)
+        sonarr_sync.cancel_queued(card)
+        dropped += 1
+    return dropped
+
+
+def sweep_soon() -> None:
+    """A sync a minute after the last event (a season added fires one per episode): one sync, not twenty."""
+    global hook_sweep
+    if hook_sweep:
+        hook_sweep.cancel()
+
+    def go():
+        global hook_sweep
+        hook_sweep = None
+        if running():
+            return sweep_soon()  # the one running may have started before the event
+        run_sync(kind="auto")
+    hook_sweep = asyncio.get_running_loop().call_later(60, go)
+
+
+async def sonarr_webhook(request):
+    """Sonarr's events, sent by the connection Settings, Sonarr adds: an import from elsewhere leaves the queue; a
+    series added or a file deleted brings the next sync now, for a series set up here."""
+    token = read_config()["auth"].get("hook_token") or ""
+    if not token or not hmac.compare_digest(request.headers.get(HOOK_HEADER, ""), token):
+        raise web.HTTPUnauthorized(text="Wrong or missing token")
+    body = await json_object(request)
+    sonarr, event = request.query.get("sonarr", ""), body.get("eventType")
+    hook_heard[sonarr] = datetime.now(timezone.utc).isoformat()
+    ids = [e["id"] for e in body.get("episodes") or [] if isinstance(e, dict) and isinstance(e.get("id"), int)]
+    if event == "Download" and not body.get("isUpgrade") and ids:
+        await asyncio.to_thread(drop_imported, sonarr, ids)
+    elif event == "SeriesAdd" or (event == "EpisodeFileDelete" and body.get("deleteReason") != "upgrade"):
+        tvdb = (body.get("series") or {}).get("tvdbId")
+        if ((sonarr_sync.read_file().get("series") or {}).get(tvdb) or {}).get("service"):
+            sweep_soon()
+    return web.json_response({"ok": True})
+
+
+async def sonarr_hook(request):
+    """GET: the connection's state in that Sonarr. POST {address}: add it there, or set it again."""
+    sonarr = request.query.get("sonarr", "")
+    try:
+        if request.method == "POST":
+            base = str((await json_object(request)).get("address") or "").strip()
+            if not re.match(r"^https?://[^\s/@]+", base):
+                raise web.HTTPBadRequest(text="An address starting with http:// or https://")
+            await asyncio.to_thread(connect_sonarr, sonarr, base)
+        return web.json_response(await asyncio.to_thread(hook_state, sonarr))
+    except (requests.RequestException, ValueError, StopIteration, KeyError) as e:
+        raise web.HTTPBadRequest(text=no_credentials(str(e) or type(e).__name__))
 
 
 def check_health() -> None:
@@ -4630,7 +4746,7 @@ STATIC = {"/apple-touch-icon.png": "image/png", "/icon-192.png": "image/png", "/
           "/xterm.js": "text/javascript", "/xterm-fit.js": "text/javascript", "/xterm.css": "text/css"}  # Activity's terminal, served here: no CDN
 STATIC |= {f"/i18n/{f.name}": "application/json" for f in (HERE / "static" / "i18n").glob("*.json")}  # the page's languages, the login's too
 PAGE_FILES = {"/app.css": "text/css", **{f"/js/{f.name}": "text/javascript" for f in (HERE / "static" / "js").glob("*.js")}}
-OPEN_PATHS = {"/", "/health", "/api/session", "/api/login", "/api/logout", *STATIC, *PAGE_FILES}
+OPEN_PATHS = {"/", "/health", "/api/session", "/api/login", "/api/logout", "/api/sonarr/webhook", *STATIC, *PAGE_FILES}  # the webhook: its own token
 SETUP_PATHS = {"/api/setup", "/api/setup/found", "/api/setup/backups", "/api/setup/restore", "/api/sonarr/test", "/api/unshackle/test"}  # open only until a password exists
 failed_logins: dict[str, list[float]] = {}
 
@@ -5304,8 +5420,9 @@ async def compress(request, handler):
 @web.middleware
 async def same_origin_only(request, handler):
     # A custom header cannot be sent cross-site without a CORS preflight, which this
-    # server never grants: other pages open in the browser cannot change anything. X-Api-Key is one too.
-    if request.method not in ("GET", "HEAD") and request.headers.get("X-Unshackle") != "1" and API_KEY_HEADER not in request.headers:
+    # server never grants: other pages open in the browser cannot change anything. X-Api-Key and Sonarr's token are too.
+    if (request.method not in ("GET", "HEAD") and request.headers.get("X-Unshackle") != "1" and API_KEY_HEADER not in request.headers
+            and HOOK_HEADER not in request.headers):
         raise web.HTTPForbidden(text="Missing X-Unshackle header")
     return await handler(request)
 
@@ -5433,6 +5550,9 @@ app.add_routes([
     web.post("/api/setup", setup),
     web.post("/api/setup/found", setup_found),
     web.post("/api/sonarr/test", test_sonarr),
+    web.post("/api/sonarr/webhook", sonarr_webhook),
+    web.get("/api/sonarr/hook", sonarr_hook),
+    web.post("/api/sonarr/hook", sonarr_hook),
     web.post("/api/unshackle/test", test_unshackle),
     web.get("/api/status", status),
     web.post("/api/unshackle/restart", restart_unshackle),

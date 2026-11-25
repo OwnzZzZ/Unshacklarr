@@ -732,3 +732,34 @@ function renderLibraries(conf) {
   });
   $("#d-libs-adv").open = found.some((o) => all[o.name]?.options || all[o.name]?.service_options);
 }
+
+/* Instant updates: Unshacklarr's connection in each Sonarr (Settings, Connect), added here in one click. */
+async function loadHooks() {
+  const sonarrs = ["", ...(S.config.settings.sonarrs || []).filter((i) => i.name && i.url).map((i) => i.name)];
+  const addr = $("#hook-addr");
+  if (!addr.value) addr.value = location.origin;
+  $("#hook-list").replaceChildren(...sonarrs.map((name) => {
+    const state = el("span", { className: "ub-state", textContent: "Checking…" });
+    const go = el("button", { type: "button", className: "btn small", textContent: "Connect", onclick: async () => {
+      const bad = !/^https?:\/\/[^\s/@]+/.test(addr.value.trim());
+      addr.classList.toggle("bad", bad);
+      addr.nextElementSibling.classList.toggle("bad", bad);
+      if (bad) { addr.nextElementSibling.textContent = "An address starting with http:// or https://"; return addr.focus(); }
+      addr.nextElementSibling.textContent = "As Sonarr reaches it, e.g. http://unshacklarr:8788 on a shared Docker network.";
+      go.disabled = true; state.className = "ub-state"; state.textContent = "Connecting…";
+      try { show(await api(`/api/sonarr/hook?sonarr=${encodeURIComponent(name)}`, { method: "POST", body: JSON.stringify({ address: addr.value.trim() }) })); }
+      catch (e) { state.className = "ub-state bad"; state.textContent = e.message; }
+      go.disabled = false;
+    } });
+    const show = (h) => {
+      state.className = `ub-state ${h.connected ? "ok" : ""}`;
+      state.textContent = !h.connected ? "Not connected" : h.heard ? `✓ Connected · heard ${ago(h.heard)}` : "✓ Connected";
+      go.textContent = h.connected ? "Connect again" : "Connect";
+      if (h.connected && h.address) state.title = h.address;
+      if (h.address && addr.value === location.origin) addr.value = h.address.replace(/\/api\/sonarr\/webhook.*$/, "");  // the one Sonarr uses
+    };
+    api(`/api/sonarr/hook?sonarr=${encodeURIComponent(name)}`).then(show, (e) => { state.className = "ub-state bad"; state.textContent = e.message; });
+    return el("div", { className: "svc-block ub-block" }, el("div", { className: "svc-block-head" },
+      el("b", { textContent: name || mainSonarr() }), el("span", { className: "ub-acts" }, state, go)));
+  }));
+}

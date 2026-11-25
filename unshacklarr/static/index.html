@@ -220,6 +220,13 @@
             <button class="btn small dx-add" id="sn-add" type="button">Add a Sonarr</button></div>
           <div id="sn-list"></div>
         </section>
+        <section class="sx-card" id="hook-card">
+          <div class="sx-head"><span class="sx-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><div><h3>Instant updates</h3><p>Sonarr tells Unshacklarr at once when an episode is imported or deleted, or a series is added, instead of waiting for the next sync.</p></div></div>
+          <div class="sx-grid">
+            <div class="field"><label for="hook-addr">Unshacklarr address</label><input id="hook-addr" type="url" placeholder="http://unshacklarr:8788" spellcheck="false"><small>As Sonarr reaches it, e.g. http://unshacklarr:8788 on a shared Docker network.</small></div>
+          </div>
+          <div id="hook-list"></div>
+        </section>
         <section class="sx-card">
           <div class="sx-head"><span class="sx-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span><div><h3>In your browser</h3><p>Used for the links from a series to its page in Sonarr.</p></div></div>
           <div class="sx-grid">

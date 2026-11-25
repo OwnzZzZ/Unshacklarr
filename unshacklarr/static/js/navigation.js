@@ -23,6 +23,7 @@ function showSettingsSec(name, fromRoute = false) {
   if (name === "cdm" && S.dlOptions.length) loadCdm();
   if (name === "history" && S.dlOptions.length) loadHistory();
   if (name === "account") loadAccount();
+  if (name === "sonarr" && S.dlOptions.length) loadHooks();
   if (name === "notifications") { renderPush().catch(() => {}); if (S.dlOptions.length) loadSent(); }
   if (name === "automation") { renderAutomation(); renderImportMode(); renderLearnWindow(); }
   if (name === "quality") renderQuality();
@@ -93,6 +94,7 @@ function showTab(name, fromRoute = false, quiet = false) {
   else if (termSocket) { termSocket.close(); termSocket = null; termFor = null; }  // Activity left: its output stops streaming
   if (name === "settings" && settingsSec === "unshackle" && S.dlOptions.length) loadUnshackleStatus();
   if (name === "settings" && settingsSec === "cookies" && S.dlOptions.length) loadCookies();
+  if (name === "settings" && settingsSec === "sonarr" && S.dlOptions.length) loadHooks();
   if (name === "schedule") loadSchedule();
 }
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { if (b.dataset.tab === "log") landOnLive = true; showTab(b.dataset.tab); });
