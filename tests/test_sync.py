@@ -2441,6 +2441,34 @@ def test_the_sign_in_hint_waits_for_two_quiet_minutes(tmp_path, monkeypatch):
     assert len(hints) == 1 and hints[0] >= 9  # only once quiet for 2 minutes (30 s a poll here), not while serve talks
 
 
+def test_a_download_stuck_for_ten_minutes_is_stopped_and_tried_again(tmp_path, monkeypatch):
+    # Unshackle waiting for ever on a server that never answers: the same 8/9 tracks every poll
+    sync = load(tmp_path, monkeypatch)
+    clock = {"t": 0.0}
+    monkeypatch.setattr(sync.time, "monotonic", lambda: clock["t"])
+    monkeypatch.setattr(sync.time, "sleep", lambda s: clock.__setitem__("t", clock["t"] + 30))
+    cancelled = []
+
+    class Serve:
+        name = ""
+        def __init__(self, polls): self.polls = iter(polls)
+        def download(self, payload): return "j"
+        def job(self, job_id): return next(self.polls)
+        def cancel(self, job_id): cancelled.append(job_id)
+    stuck = {"status": "downloading", "progress": 78.9, "completed_tracks": 8, "total_tracks": 9, "phase": "downloading 8/9 tracks"}
+    try:
+        sync.follow_job(Serve([stuck] * 30), {}, None, 0)
+        raise AssertionError("not stopped")
+    except sync.JobFailed as e:
+        assert e.status == "stalled" and cancelled == ["j"] and sync.TRANSIENT.search(e.cause)
+    # one that moves, or waits on a question, is left alone
+    moving = [{**stuck, "progress": 50 + n} for n in range(25)] + [{"status": "completed", "output_files": []}]
+    asked = [{**stuck, "input_prompt": {"prompt": "code"}}] * 25 + [{"status": "completed", "output_files": []}]
+    for polls in (moving, asked):
+        assert sync.follow_job(Serve(polls), {}, None, 0) == []
+    assert cancelled == ["j"]
+
+
 def test_a_separate_programme_is_found_by_its_title_and_looked_for_once_a_day(tmp_path, monkeypatch):
     # By mj23au (#17): BBC Documentaries S2026E56 is a programme of its own on iP, found by its Sonarr title; one
     # found nowhere is looked for again by the automatic sync a day later, at once when picked by hand

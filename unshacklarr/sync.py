@@ -1117,6 +1117,7 @@ def follow_job(backend, payload: dict, run: EpisodeRun | None, poll: float, job_
     labels: dict[str, str] = {}  # a track's key (its part and its place, or its label from an older serve): its label
     titles: list[str] = []
     misses, since, hinted = 0, time.monotonic(), False
+    moved = ("", time.monotonic())  # what serve last said of the download, and when it changed
     while True:
         try:
             job = backend.job(job_id)
@@ -1160,6 +1161,19 @@ def follow_job(backend, payload: dict, run: EpisodeRun | None, poll: float, job_
                     run.card["mux"] = now
         if job.get("track_progress"):  # serve says something: it moves
             since = time.monotonic()
+        # Unshackle can wait for ever on a server that never answers (no timeout there): a download that says the
+        # same thing for STALL_AFTER is stopped, and tried again as a network failure. Its mux and a question wait.
+        said = json.dumps([job.get(k) for k in ("progress", "completed_tracks", "phase", "segments_done", "track_progress")])
+        if said != moved[0] or status != "downloading" or str(job.get("phase") or "").startswith("mux") or job.get("input_prompt") or job.get("notice"):
+            moved = (said, time.monotonic())
+        elif time.monotonic() - moved[1] > STALL_AFTER:
+            with contextlib.suppress(UnshackleError):
+                backend.cancel(job_id)
+            if work is not None:
+                work_claimed.pop(work, None)
+            where = job.get("phase") or "downloading"
+            raise JobFailed(f"Unshackle stalled: nothing moved for {STALL_AFTER // 60} min ({where})", "stalled",
+                            f"Unshackle stalled at {where}")
         if run and not hinted and status not in ("queued", *TERMINAL) and time.monotonic() - since > SIGN_IN_HINT:
             # nothing new from serve, no track, for 2 minutes: the service may wait for a sign-in
             hinted = True
@@ -1229,7 +1243,7 @@ def follow_job(backend, payload: dict, run: EpisodeRun | None, poll: float, job_
 
 
 # Worth another try in a moment: the network or the service stumbled, nothing is wrong with the request.
-TRANSIENT = re.compile(r"timed? ?out|timeout|connection (reset|refused|aborted|error)|remote end closed|temporarily|"
+TRANSIENT = re.compile(r"timed? ?out|timeout|stalled|connection (reset|refused|aborted|error)|remote end closed|temporarily|"
                        r"NETWORK_ERROR|SERVICE_UNAVAILABLE|SERVER_DRAINING|\b424\b|"
                        r"max retries|\b50[234]\b|service unavailable|bad gateway|name resolution|network is unreachable", re.IGNORECASE)
 RETRY_AFTER = (30, 120)  # seconds before each retry
@@ -1238,6 +1252,7 @@ PROXY_DOWN = re.compile(r"INVALID_PROXY|proxy check failed|ProxyError|unable to 
 PROXY_RETRIES = 3  # tries again at once, each on the server the provider gives then; past them, its job pauses
 SERVE_RETRY_AFTER = (60, 180, 600)  # serve itself too slow to answer (its disks saturated): longer, once more (#10)
 UNREACHABLE = "unshackle serve is unreachable"  # Unshackle.call's words when it can't reach serve, not an answer
+STALL_AFTER = 600  # seconds a download may say the same before it counts as stuck
 SIGN_IN_HINT = 120  # seconds with no track before a download says the service may wait for a sign-in
 POLL_MISSES = 12  # job statuses missed in a row (5 s apart at least) before the job counts as lost
 # The service turned Unshackle away: cookies or credentials out of date, most of the time.
