@@ -39,6 +39,7 @@ DL_OPTIONS = [
     ('skip_subtitle_errors', 'flag', 'A subtitle track that fails to download is left out instead of failing the download. Taken by unshackle serve, not by the command line.', []),
     ('exact_lang', 'flag', 'Use exact language matching (no variants). With this flag, -l es-419 matches ONLY es-419, not es-ES or other variants.', []),
     ('sub_format', 'text', "Set Output Subtitle Format, only converting if necessary. Use 'original' to keep source format.", ['subrip', 'srt', 'substationalpha', 'ssa', 'substationalphav4', 'ass', 'timedtextmarkuplang', 'ttml', 'webvtt', 'vtt', 'sami', 'smi', 'microdvd', 'sub', 'mpl2', 'tmp', 'fttml', 'stpp', 'fvtt', 'wvtt', 'original']),
+    ('sub_font', 'text', 'Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.', []),
     ('video_only', 'flag', 'Only download video tracks.', []),
     ('audio_only', 'flag', 'Only download audio tracks.', []),
     ('subs_only', 'flag', 'Only download subtitle tracks.', []),
@@ -105,10 +106,11 @@ API_ONLY = {"skip_subtitle_errors", "cdm_type"}
 # Taken by Unshackle 6.0 and later only: an older serve ignores them without a word, so their help says so
 SINCE_6 = {"adaptive_workers", "all_drm", "audio_description_only", "continue_downloads", "download_processes",
            "forced_subs_only", "no_attachments", "proxy_download", "require_audio", "require_video", "cdm"}
+SINCE_7 = {"sub_font"}  # the same, from Unshackle 7.0
 
 
 def dl_specs() -> list[dict]:
-    return [{"flag": flag_of(n), "short": "", "help": f"{h} Unshackle 6.0 or later." if n in SINCE_6 else h,
+    return [{"flag": flag_of(n), "short": "", "help": f"{h} Unshackle 6.0 or later." if n in SINCE_6 else f"{h} Unshackle 7.0 or later." if n in SINCE_7 else h,
              "is_flag": k == "flag", "choices": c, "kind": k}
             for n, k, h, c in DL_OPTIONS]
 

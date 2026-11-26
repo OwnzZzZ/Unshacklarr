@@ -3,6 +3,7 @@
    too. A new install starts with nothing new. The window shows the release notes, read from the CHANGELOG, one
    release per row; a change whose title is an option's below gets a way to it. */
 const NEWS = [
+  { id: "sub-font", version: "1.7.0", title: "Subtitle font", sec: "downloads", target: "#svc-defaults" },
   { id: "sonarr-hook", version: "1.7.0", title: "Instant updates", sec: "sonarr", target: "#hook-card" },
   { id: "release-gap", version: "1.6.0", title: "Next episode", series: true, target: 'label[for="d-release-gap"]' },
   { id: "download-window", version: "1.5.0", title: "Download window", sec: "automation", target: "#ax-window-card" },

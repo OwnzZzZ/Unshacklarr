@@ -2276,5 +2276,7 @@
  "Wrong or missing token": "Token ausente ou errado",
  "Show it in Unshackle's log": "Ver no log do Unshackle",
  "Error ref {0}, in yellow": "Erro ref {0}, em amarelo",
- "Error ref {0}: not in its last lines": "Erro ref {0}: não está nas últimas linhas"
+ "Error ref {0}: not in its last lines": "Erro ref {0}: não está nas últimas linhas",
+ "Subtitle font": "Fonte das legendas",
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": "Fonte das legendas convertidas para ASS, com o estilo de subtitle.ass_style. Implica --sub-format ASS."
 }

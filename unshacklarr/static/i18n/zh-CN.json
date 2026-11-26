@@ -2297,5 +2297,7 @@
  "Wrong or missing token": "令牌缺失或错误",
  "Show it in Unshackle's log": "在 Unshackle 日志中查看",
  "Error ref {0}, in yellow": "错误 ref {0}，以黄色显示",
- "Error ref {0}: not in its last lines": "错误 ref {0}：不在最近的日志行中"
+ "Error ref {0}: not in its last lines": "错误 ref {0}：不在最近的日志行中",
+ "Subtitle font": "字幕字体",
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": "转换为 ASS 的字幕所用字体，采用 subtitle.ass_style 的样式。隐含 --sub-format ASS。"
 }

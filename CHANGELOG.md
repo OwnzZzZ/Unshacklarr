@@ -12,6 +12,7 @@ Every change worth knowing, newest first. The format follows
   from elsewhere leaves the queue, and a deleted file or an added series is looked at within a minute, not at the next sync.
 - **An error's ref opens Unshackle's log.** Unshackle 7 tags its errors with a ref: in Activity, it opens Unshackle's
   log with that error's lines in yellow.
+- **Subtitle font.** The new `--sub-font` of Unshackle 7 is among the download options: subtitles in ASS, in that font.
 
 ### Fixed
 

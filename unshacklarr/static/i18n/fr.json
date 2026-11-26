@@ -2278,5 +2278,7 @@
  "Wrong or missing token": "Jeton absent ou faux",
  "Show it in Unshackle's log": "Le voir dans le journal d'Unshackle",
  "Error ref {0}, in yellow": "Erreur ref {0}, en jaune",
- "Error ref {0}: not in its last lines": "Erreur ref {0} : absente des dernières lignes"
+ "Error ref {0}: not in its last lines": "Erreur ref {0} : absente des dernières lignes",
+ "Subtitle font": "Police des sous-titres",
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": "Police des sous-titres convertis en ASS, avec le style de subtitle.ass_style. Implique --sub-format ASS."
 }

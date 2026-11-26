@@ -2292,5 +2292,7 @@
  "Wrong or missing token": "トークンがないか間違っています",
  "Show it in Unshackle's log": "Unshackle のログで表示",
  "Error ref {0}, in yellow": "エラー ref {0}（黄色で表示）",
- "Error ref {0}: not in its last lines": "エラー ref {0}：最近の行にはありません"
+ "Error ref {0}: not in its last lines": "エラー ref {0}：最近の行にはありません",
+ "Subtitle font": "字幕フォント",
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": "ASS に変換した字幕のフォント。subtitle.ass_style の見た目になります。--sub-format ASS を含みます。"
 }

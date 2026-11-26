@@ -2290,5 +2290,7 @@
  "Wrong or missing token": "Токен отсутствует или неверен",
  "Show it in Unshackle's log": "Показать в журнале Unshackle",
  "Error ref {0}, in yellow": "Ошибка ref {0}, выделена жёлтым",
- "Error ref {0}: not in its last lines": "Ошибка ref {0}: нет в последних строках"
+ "Error ref {0}: not in its last lines": "Ошибка ref {0}: нет в последних строках",
+ "Subtitle font": "Шрифт субтитров",
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": "Шрифт субтитров, преобразованных в ASS, в стиле subtitle.ass_style. Включает --sub-format ASS."
 }

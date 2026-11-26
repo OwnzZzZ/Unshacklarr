@@ -2282,5 +2282,7 @@
  "Wrong or missing token": "Token fehlt oder ist falsch",
  "Show it in Unshackle's log": "Im Log von Unshackle zeigen",
  "Error ref {0}, in yellow": "Fehler-Ref {0}, gelb markiert",
- "Error ref {0}: not in its last lines": "Fehler-Ref {0}: nicht in den letzten Zeilen"
+ "Error ref {0}: not in its last lines": "Fehler-Ref {0}: nicht in den letzten Zeilen",
+ "Subtitle font": "Untertitelschrift",
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": "Schrift für nach ASS umgewandelte Untertitel, im Stil von subtitle.ass_style. Setzt --sub-format ASS voraus."
 }

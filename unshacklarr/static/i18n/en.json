@@ -874,6 +874,7 @@
  "Fix what does not answer in Settings: the restore is done.": [],
  "Folder URL": [],
  "Folders": [],
+ "Font for subtitles converted to ASS, with the subtitle.ass_style look. Implies --sub-format ASS.": [],
  "For": [],
  "For 1 series: {0}.": [
   "listed(g.series)"
@@ -2158,6 +2159,7 @@
  "Stops the current download. The queued episodes don't start": [],
  "Strict": [],
  "Strong": [],
+ "Subtitle font": [],
  "Subtitle_": [],
  "Subtitles": [],
  "Subtitles, in this order": [],
@@ -3290,6 +3292,9 @@
   "ep['episodeNumber']"
  ],
  "{0} Unshackle 6.0 or later.": [
+  "h"
+ ],
+ "{0} Unshackle 7.0 or later.": [
   "h"
  ],
  "{0} added": [
