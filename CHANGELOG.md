@@ -17,6 +17,8 @@ Every change worth knowing, newest first. The format follows
 
 - **The download's bar goes with it.** Waiting in downloads, Stats and Unshackle's log no longer keep the last
   download's bar at the bottom of Activity.
+- **Try unlisted codecs comes first.** A step whose codec the service doesn't list (H.265 on Netflix over a remote
+  server) is tried before a lower step it does list (H.264).
 
 ## [1.6.0] - 2026-11-25
 

@@ -2948,6 +2948,12 @@ def test_a_ladder_that_trusts_its_steps_tries_a_codec_the_listing_lacks(tmp_path
     monkeypatch.setattr(sync, "run_job_retrying", lambda payload, run=None: downloads.append(payload))
     sync.sync(config, {}, [episode(111, 2, 5)], manual=True, kind="manual")
     assert [(d["quality"], d["vcodec"], d["range"]) for d in downloads] == [([1080], ["AV1"], ["SDR"])]
+    # an unlisted step above a listed one goes first: H.265, not the H.264 step under it
+    config["quality_ladders"][0]["steps"] = [{"codec": "HEVC", "range": "SDR", "min": 1080, "max": 1080}, {"codec": "AVC", "range": "SDR", "min": 1080, "max": 1080}]
+    sync.sync(config, {}, [episode(111, 2, 5)], manual=True, kind="manual")
+    assert downloads[-1]["vcodec"] == ["HEVC"]
+    del downloads[1:]
+    config["quality_ladders"][0]["steps"] = [{"codec": "AV1", "range": "SDR", "min": 1080, "max": 1080}]
     del config["quality_ladders"][0]["blind"]
     sync.sync(config, {}, [episode(111, 2, 5)], manual=True, kind="manual")
     assert len(downloads) == 1  # without it: nothing outside what the service lists

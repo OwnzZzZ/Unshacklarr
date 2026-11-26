@@ -2388,9 +2388,10 @@ def apply_ladder(show: dict, config: dict, request: dict) -> int | None:
     if not episodes:  # ponytail: not on the service (yet): the download finds nothing either, and says so as usual
         return None
     found = climb(ladder, episodes)
-    if not found and ladder.get("blind"):  # "Try unlisted codecs": the first step whose codec the listing has none of
+    if ladder.get("blind"):  # "Try unlisted codecs": a step above the one found whose codec the listing has none of
         listed = {t.get("codec") for ep in episodes for t in ep.get("video") or []}
-        if blind := next(((i, st) for i, st in enumerate(ladder["steps"], 1) if st.get("codec") and st["codec"] not in listed), None):
+        above = ladder["steps"][:found[0] - 1] if found else ladder["steps"]
+        if blind := next(((i, st) for i, st in enumerate(above, 1) if st.get("codec") and st["codec"] not in listed), None):
             number, step = blind
             request.pop("vbitrate", None)
             request.pop("vbitrate_range", None)
