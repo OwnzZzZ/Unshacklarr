@@ -3353,7 +3353,10 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
                             failures += 1
                         run.say(f"\r\n\x1b[31m{label}: Unshackle FAILED\x1b[0m\n{error}".replace("\n", "\r\n"))
                         if FILES_REFUSED.search(cause):
-                            hint = f"{show['service']} refused the video files: they must come from its country. Remove --no-proxy-download, or set --proxy-download."
+                            if stacked(show, config)[0].get("--no-proxy-download"):
+                                hint = f"{show['service']} refused the video files: they must come from its country. Remove --no-proxy-download, or set --proxy-download."
+                            else:  # through the proxy: the CDN refuses that exit (ILCP via ProxyVPN), straight often passes
+                                hint = f"{show['service']} refused the video files through the proxy. Try --no-proxy-download, or another --proxy."
                             tell_failure(run, cause, lambda: notify_series(show, settings, "error", f"Failed: {label}", f"{hint}\n{cause[:1200]}", batch=batch, details=episode_details(ep, show)))
                             run.finish("failed", cause, hint)
                         elif LOGIN.search(cause):
