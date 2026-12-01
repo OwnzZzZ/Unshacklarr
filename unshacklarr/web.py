@@ -1709,8 +1709,14 @@ def check_broadcast(plan: dict, key: str) -> dict:
             raise bad(f"{day} is not a day with a number of episodes") from None
     if not 1 <= per_evening <= 9 or any(not 0 <= c <= 9 for c in evenings.values()):
         raise bad("an evening has 0 to 9 episodes")
+    try:  # minutes between two episodes of the same evening
+        gap = int(plan.get("gap") or 0)
+    except (TypeError, ValueError):
+        raise bad("the next episode comes a whole number of minutes later") from None
+    if not 0 <= gap <= 600:
+        raise bad("the next episode comes 0 to 600 minutes later")
     return {"from": first, "start": start.isoformat(), "time": str(plan["time"]), "every": every,
-            **({"days": days} if every == "weekly" else {}), "per_evening": per_evening, **({"evenings": evenings} if evenings else {})}
+            **({"days": days} if every == "weekly" else {}), "per_evening": per_evening, **({"evenings": evenings} if evenings else {}), **({"gap": gap} if gap else {})}
 
 
 def check_numbering(show: dict, key: str) -> dict:
@@ -4680,7 +4686,8 @@ def fail_unstarted_downloads(batch: str, episode_ids: list[int], sonarr: str, ca
 
 def run_sync(episode_ids: list[int] | None = None, replace: bool = False, kind: str = "manual", numbering: dict | None = None,
              batch: str | None = None, sonarr: str = "", proxy: str = "", video: dict | None = None, audio: str = "",
-             *, after: threading.Thread | None = None, reserved_start: str | None = None) -> threading.Thread | jobs.Refused | None:
+             extra: dict | None = None, *, after: threading.Thread | None = None,
+             reserved_start: str | None = None) -> threading.Thread | jobs.Refused | None:
     """A sync in the background: every missing episode, or the ones given. Each episode has
     its own lock, so these runs never download the same one twice."""
     if episode_ids and not batch and kind in ("manual", "retry", "upgrade"):
@@ -4691,6 +4698,8 @@ def run_sync(episode_ids: list[int] | None = None, replace: bool = False, kind: 
             overrides["video"] = video
         if audio:
             overrides["audio"] = audio
+        if extra is not None:
+            overrides["extra"] = extra
         store = sonarr_sync.job_store()
         try:
             sonarr_sync.ensure_durable_store_migrated(store)
@@ -4722,7 +4731,7 @@ def run_sync(episode_ids: list[int] | None = None, replace: bool = False, kind: 
             if after is not None:
                 after.join()
             sonarr_sync.main(episode_ids, replace=replace, kind=kind, numbering=numbering, batch=batch, sonarr=sonarr, proxy=proxy, video=video,
-                              audio=audio)
+                             audio=audio, extra=extra)
         except Exception as e:
             cause = no_credentials(e)
             print(f"Sync stopped: {type(e).__name__}: {cause}", flush=True)
@@ -4876,7 +4885,7 @@ def sonarrs_of_series(main: set[int] = frozenset()) -> tuple[dict[int, list[dict
             stats = serie.get("statistics") or {}
             out.setdefault(tvdb, []).append({"name": inst["name"], "url": inst["url"], "slug": serie.get("titleSlug") or "",
                                              "missing": max(0, stats.get("episodeCount", 0) - stats.get("episodeFileCount", 0)),
-                                             "id": serie["id"]})
+                                             "id": serie["id"], "monitored": serie.get("monitored")})
             if tvdb not in main and tvdb not in only:
                 only[tvdb] = {**series_entry(serie), "id": None}
     return out, list(only.values())
@@ -6328,7 +6337,8 @@ async def download(request):
 
 
 DIRECT_FIELDS = {"service", "titleId", "items", "options", "serviceOptions", "outputDir"}
-DIRECT_KEYS = DIRECT_FIELDS | {"title_id", "service_options", "output_dir", "itemIds", "item_ids"}
+DIRECT_ONLY_KEYS = {"titleId", "title_id", "items", "serviceOptions", "outputDir", "output_dir", "itemIds", "item_ids"}
+DIRECT_KEYS = DIRECT_FIELDS | DIRECT_ONLY_KEYS | {"service_options"}
 SONARR_KEYS = {"episodeIds", "tvdbId", "episodes", "sonarr", "numbering", "replace"}
 RESERVED_FLAGS = {"--wanted", "-w", "--output", "--output-dir", "-o", "--help", "-h", "--version"}
 
@@ -6480,9 +6490,9 @@ async def direct_download(body: dict) -> web.Response:
 
 async def _download(request):
     body = await json_object(request)
-    if DIRECT_KEYS.intersection(body) and SONARR_KEYS.intersection(body):
+    if DIRECT_ONLY_KEYS.intersection(body) and SONARR_KEYS.intersection(body):
         raise web.HTTPBadRequest(text="Choose a direct or a Sonarr download")
-    if DIRECT_KEYS.intersection(body) or ("episodeIds" not in body and body.get("retry") is True):
+    if not SONARR_KEYS.intersection(body) and (DIRECT_KEYS.intersection(body) or body.get("retry") is True):
         return await direct_download(body)
     ids = body.get("episodeIds")
     if not isinstance(ids, list) or not ids or not all(type(i) is int and i > 0 for i in ids):
@@ -6504,6 +6514,26 @@ async def _download(request):
     sonarr_name = body.get("sonarr", "")
     if not isinstance(sonarr_name, str):
         raise web.HTTPBadRequest(text="Choose a Sonarr instance by name")
+    raw_options, raw_service_options = body.get("options"), body.get("service_options")
+    if (raw_options is not None and not isinstance(raw_options, dict)) or (
+        raw_service_options is not None and not isinstance(raw_service_options, dict)
+    ):
+        raise web.HTTPBadRequest(text="Expected an options object")
+    extra = None
+    if isinstance(raw_options, dict) or isinstance(raw_service_options, dict):  # Retry with options: this download's own
+        raw_service = body.get("service")
+        if raw_service is not None and not isinstance(raw_service, str):
+            raise web.HTTPBadRequest(text="Expected a service name")
+        known = await asyncio.to_thread(known_services)
+        extra = {
+            "options": check_options(real_options(raw_options or {}, {}), options.dl_specs(), "this download"),
+            "service_options": check_options(
+                real_options(raw_service_options or {}, {}),
+                (known or {}).get(raw_service or "") if known is not None else None,
+                "this download",
+                free=True,
+            ),
+        }
     store = await asyncio.to_thread(sonarr_sync.job_store)
     await asyncio.to_thread(sonarr_sync.ensure_durable_store_migrated, store)
     previous = await asyncio.to_thread(store.get_job, batch) if batch else None
@@ -6524,12 +6554,16 @@ async def _download(request):
         replace = await asyncio.to_thread(retried_replace, ids, batch, sonarr_name)
     audio = await asyncio.to_thread(retried_audio, ids, batch, sonarr_name) if retry else ""
     kind = "retry" if retry else "manual"
-    normalized = download_request(ids, sonarr_name, kind, replace, numbering, **({"audio": audio} if audio else {}))
+    normalized = download_request(
+        ids, sonarr_name, kind, replace, numbering,
+        **({"audio": audio} if audio else {}),
+        **({"extra": extra} if extra is not None else {}),
+    )
     if retry and previous:
         if jobs.activity_retry_duplicate(previous, normalized):
             return web.json_response({"running": True, "outcome": "already_queued", "job_id": batch})
         await asyncio.to_thread(check_new_job)
-        task = asyncio.create_task(retry_download(store, normalized, batch, ids, replace, numbering, sonarr_name, audio))
+        task = asyncio.create_task(retry_download(store, normalized, batch, ids, replace, numbering, sonarr_name, audio, extra))
         try:
             return await asyncio.shield(task)
         except asyncio.CancelledError:
@@ -6538,14 +6572,16 @@ async def _download(request):
 
     result = await request_admission(store, normalized, batch if previous is None else "", ids,
                                      check_new_job=check_new_job,
-                                     replace=replace, kind=kind, numbering=numbering, sonarr=sonarr_name, audio=audio)
+                                     replace=replace, kind=kind, numbering=numbering, sonarr=sonarr_name, audio=audio,
+                                     **({"extra": extra} if extra is not None else {}))
     if isinstance(result, jobs.Refused):
         raise admission_refusal(result)
     return web.json_response({"running": True, "outcome": result.outcome, "job_id": result.job_id})
 
 
 async def retry_download(store: jobs.JobStore, normalized: jobs.NormalizedJobRequest, batch: str, ids: list[int],
-                         replace: bool, numbering: dict | None, sonarr_name: str, audio: str) -> web.Response:
+                         replace: bool, numbering: dict | None, sonarr_name: str, audio: str,
+                         extra: dict | None = None) -> web.Response:
     staged = await asyncio.to_thread(stage_activity_retry, store, batch, normalized)
     if isinstance(staged, jobs.AlreadyQueued):
         return web.json_response({"running": True, "outcome": staged.outcome, "job_id": batch})
@@ -6554,7 +6590,7 @@ async def retry_download(store: jobs.JobStore, normalized: jobs.NormalizedJobReq
     try:
         remaining = []
         for i in reversed(ids):
-            if await join_job(batch, i, replace, sonarr_name, first=True):
+            if extra is None and await join_job(batch, i, replace, sonarr_name, first=True):
                 unstarted.discard(jobs.episode_item(sonarr_name or None, i).id)
             else:
                 remaining.append(i)
@@ -6563,7 +6599,8 @@ async def retry_download(store: jobs.JobStore, normalized: jobs.NormalizedJobReq
                 reserved = await asyncio.to_thread(reserve_activity_retry, batch)
             reserved = False
             await asyncio.to_thread(start_admitted_download, jobs.Added(batch), list(reversed(remaining)),
-                                    replace=replace, kind="retry", numbering=numbering, sonarr=sonarr_name, audio=audio)
+                                    replace=replace, kind="retry", numbering=numbering, sonarr=sonarr_name, audio=audio,
+                                    **({"extra": extra} if extra is not None else {}))
     except Exception:
         await asyncio.to_thread(rollback_activity_retry, store, before, updated, unstarted)
         raise
@@ -8663,15 +8700,17 @@ def launch_durable_records(records: Sequence[jobs.DownstreamJob], *, mark_paused
                                 break
                             sonarr_sync.reserved_starts.add(batch)
                             holds_reservation = True
+                    extra_kw = {"extra": extra} if isinstance(extra := group.get("extra"), dict) else {}
                     if previous is not None:
                         started = run_sync(ids, replace=group.get("replace") is True, kind=group.get("kind") or "manual",
                                            numbering=group.get("numbering"), batch=batch, sonarr=group.get("sonarr") or "",
                                            proxy=group.get("proxy") or "", video=group.get("video"), audio=group.get("audio") or "",
-                                           after=previous)
+                                           after=previous, **extra_kw)
                     else:
                         started = run_sync(ids, replace=group.get("replace") is True, kind=group.get("kind") or "manual",
                                            numbering=group.get("numbering"), batch=batch, sonarr=group.get("sonarr") or "",
-                                           proxy=group.get("proxy") or "", video=group.get("video"), audio=group.get("audio") or "")
+                                           proxy=group.get("proxy") or "", video=group.get("video"), audio=group.get("audio") or "",
+                                           **extra_kw)
                     if holds_reservation and run_sync is _durable_run_sync and isinstance(started, threading.Thread):
                         holds_reservation = False
                     previous = started if isinstance(started, threading.Thread) else None

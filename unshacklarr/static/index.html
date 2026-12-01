@@ -747,6 +747,7 @@
             <label class="field"><span>At</span><input type="time" id="d-bc-time"></label>
             <label class="field"><span>Repeats</span><select id="d-bc-every"><option value="weekly">Weekly</option><option value="daily">Daily</option></select></label>
             <label class="field"><span>Episodes per day</span><select id="d-bc-per"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+            <label class="field"><span>Next episode</span><div class="unit-input"><input type="number" id="d-bc-gap" min="0" max="600" step="1" inputmode="numeric"><span>min later</span></div></label>
           </div>
           <div class="bc-days" id="d-bc-days" role="group" aria-label="Days of the week"></div>
           <div class="bc-cal" id="d-bc-cal"></div>
@@ -991,7 +992,7 @@
 <dialog class="modal wide" id="jobopts-dialog" aria-labelledby="jobopts-title">
   <form method="dialog" id="jobopts-form">
     <h2 id="jobopts-title">Options of this job</h2>
-    <p>For the episodes still to come in this job. It starts from the options they have now; what you change is for this job only, the series itself does not change.</p>
+    <p id="jobopts-help">For the episodes still to come in this job. It starts from the options they have now; what you change is for this job only, the series itself does not change.</p>
     <div class="field"><span>Download options</span><div class="opts" id="jobopts-dl"></div></div>
     <div class="field"><span>Options of the service</span><div class="opts" id="jobopts-own"></div><small>A flag the service on a remote server knows, such as -B, can be written as is.</small></div>
     <p class="status-err" id="jobopts-err" role="alert"></p>

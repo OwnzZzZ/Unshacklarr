@@ -2492,5 +2492,14 @@
  "{0} lists season {1} as a separate series: {2} ({3} episodes).": "{0} lista a temporada {1} como uma série separada: {2} ({3} episódios).",
  "{0} on": "{0} ativado",
  "{0} that day{1}: select to change": "{0} nesse dia{1}: selecione para alterar",
- "Choose Clear {0} failed to permanently delete only failed entries, or Clear {1} to delete all finished downloads and their Unshackle output. Removed entries cannot be brought back. Downloads in progress stay. Your files and Sonarr are not touched.": "Escolha Limpar {0} falhas para excluir permanentemente apenas os itens com falha, ou Limpar {1} para excluir todos os downloads concluídos e a saída do Unshackle. Os itens removidos não podem ser recuperados. Downloads em andamento permanecem. Seus arquivos e o Sonarr não são afetados."
+ "Choose Clear {0} failed to permanently delete only failed entries, or Clear {1} to delete all finished downloads and their Unshackle output. Removed entries cannot be brought back. Downloads in progress stay. Your files and Sonarr are not touched.": "Escolha Limpar {0} falhas para excluir permanentemente apenas os itens com falha, ou Limpar {1} para excluir todos os downloads concluídos e a saída do Unshackle. Os itens removidos não podem ser recuperados. Downloads em andamento permanecem. Seus arquivos e o Sonarr não são afetados.",
+ "Retry with…": "Tentar de novo com…",
+ "Retry with other download options, this time only": "Tentar de novo com outras opções de download, só desta vez",
+ "Retry {0} with": "Tentar {0} de novo com",
+ "For this download only. It starts from the series' options; the series itself does not change.": "Só para este download. Parte das opções da série; a série em si não muda.",
+ "{0} {1}: downloading again, with these options": "{0} {1}: baixando de novo, com estas opções",
+ "the next episode comes 0 to 600 minutes later": "o próximo episódio vem de 0 a 600 minutos depois",
+ "the next episode comes a whole number of minutes later": "o próximo episódio vem um número inteiro de minutos depois",
+ "Not monitored in {0}": "Não monitorada no {0}",
+ "Nothing downloads by itself: monitor it there.": "Nada é baixado sozinho: monitore-a lá."
 }

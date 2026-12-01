@@ -31,6 +31,7 @@ command line; a flag set to true is on, false or empty is left out:
           days: [1]
           per_evening: 1         #   so many episodes an evening,
           evenings: {2026-10-07: 2, 2026-10-21: 0}  # but so many on these (0: no broadcast)
+          gap: 43                #   the next one of an evening 43 min later (else all at `time`)
         release_gap: 50          # two the same evening: the next one tried 50 min later (its airing)
         release_day: 0           # from then on, every 30 s for 10 min; 1 = the day after airing,
                                  # -3 = three days before it airs (a platform ahead of the channel)
@@ -729,7 +730,11 @@ job_options: dict[str, dict] = {}  # job -> {"options", "service_options"} set i
 
 def with_job_options(show: dict, batch: str | None) -> dict:
     """The series as this job downloads it: the options set for the job over the series' own (false turns one off)."""
-    extra = job_options.get(batch) if batch else None
+    return with_options(show, job_options.get(batch) if batch else None)
+
+
+def with_options(show: dict, extra: dict | None) -> dict:
+    """The series with these options over its own: {"options", "service_options"} (false or "" turns one off)."""
     if not extra:
         return show
     return {**show, "options": {**(show.get("options") or {}), **(extra.get("options") or {})},
@@ -980,7 +985,7 @@ def add_to_job(batch: str, ep: dict, show: dict, replace: bool = False, first: b
     replaces files and this one doesn't (or the other way round): then it starts on its own."""
     with jobs_lock:
         job = running_jobs.get(batch)
-        if not job or job["closed"] or bool(job.get("replace")) != replace:
+        if not job or job["closed"] or bool(job.get("replace")) != replace or job.get("extra") is not None:
             return False
         if (batch, ep["id"]) in unqueued:
             unqueued.discard((batch, ep["id"]))  # its turn has not come: it keeps its place
@@ -3280,6 +3285,7 @@ def broadcast_dates(show: dict, episodes: list[dict]) -> dict[int, datetime]:
     hour, minute = map(int, str(plan["time"]).split(":"))
     evenings, days = {str(k): v for k, v in (plan.get("evenings") or {}).items()}, set(plan.get("days") or [])  # a date typed unquoted: a date key
     first_day = day = datetime.fromisoformat(str(plan["start"])).date()
+    gap = int(plan.get("gap") or 0)
     out = {}
     for _ in range(BROADCAST_DAYS_MAX):
         if not dated:
@@ -3287,8 +3293,8 @@ def broadcast_dates(show: dict, episodes: list[dict]) -> dict[int, datetime]:
         regular = plan.get("every") == "daily" or day.weekday() in days or day == first_day  # its first evening, whatever the day
         count = int(evenings.get(day.isoformat(), plan.get("per_evening") or 1 if regular else 0))
         at = datetime.combine(day, datetime.min.time(), LOCAL).replace(hour=hour, minute=minute)
-        for ep in dated[:count]:
-            out[ep["id"]] = at
+        for rank, ep in enumerate(dated[:count]):  # one after the other with a gap, else all at its time
+            out[ep["id"]] = at + timedelta(minutes=gap * rank)
         dated = dated[count:]
         day += timedelta(days=1)
     return out
@@ -3395,7 +3401,7 @@ def release_slot(show: dict, ep: dict) -> datetime | None:
     hour, minute = map(int, (release_time(show) or "00:00").split(":"))
     aired = parse_time(ep["airDateUtc"]).astimezone(LOCAL).date() + timedelta(days=day)
     slot = datetime.combine(aired, datetime.min.time(), LOCAL).replace(hour=hour, minute=minute)
-    gap = int(show.get("release_gap") or 0)
+    gap = int(show.get("release_gap") or (show.get("broadcast") or {}).get("gap") or 0)  # its own, else its broadcast's
     return slot + timedelta(minutes=gap * evening_rank(show, ep)) if gap else slot
 
 
@@ -3848,6 +3854,21 @@ def parts_in(out: Path) -> int:
     return len({int(m.group(1)) for f in out.rglob("*.mkv") if (m := PART.search(f.name))}) or 1
 
 
+def same_video(files: list[Path], warnings: str) -> bool:
+    """mkvmerge's only doubt is the codec's private data, and the parts' video is the same all the same: codec,
+    size, frame rate, and the H.264 header's profile and level. Only the SPS's optional part (VUI: colour, timing)
+    differs then (Koh-Lanta on TF1+): the joined file plays through."""
+    doubts = [w for w in warnings.split("Warning:") if "append" in w.lower()]
+    if not doubts or not all("codec's private data does not match. Both have the same length" in w for w in doubts):
+        return False
+    def video(f: Path) -> tuple:
+        p = next((t for t in mkv_tracks(f) if t.get("type") == "video"), {}).get("properties") or {}
+        data = p.get("codec_private_data") or ""
+        return (p.get("codec_id"), p.get("pixel_dimensions"), p.get("default_duration"), len(data), data[:8])
+    first, *rest = map(video, files)
+    return bool(first[0]) and all(v == first for v in rest)
+
+
 def finalize(out: Path, sxxeyy: str, name: str, join_parts: bool = True, episode_name: str = "joined",
              on_step=lambda step, parts: None, programme: bool = False) -> int:
     """Join split parts into one file, then name it and title it after Sonarr's series.
@@ -3880,14 +3901,13 @@ def finalize(out: Path, sxxeyy: str, name: str, join_parts: bool = True, episode
             cmd += ["+", str(f)]  # "+" appends: part 2 plays after part 1
         try:
             run = mkv_run(cmd, MKV_WRITE_TIMEOUT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-        except RuntimeError:
-            joined.unlink(missing_ok=True)  # cut short: never offered for import
+            # 1 means warnings only, but not that one: "can probably not be appended correctly" is a file that may
+            # stop playing where the parts meet. The parts are kept for a look, nothing is imported.
+            if run.returncode > 1 or (run.returncode == 1 and "append" in run.stdout.lower() and not same_video([f for _, f in parts], run.stdout)):
+                raise RuntimeError(f"mkvmerge could not join the {len(parts)} parts: {run.stdout.strip()[-500:]}")
+        except Exception:
+            joined.unlink(missing_ok=True)  # cut short or refused: never offered for import
             raise
-        # 1 means warnings only, but not that one: "can probably not be appended correctly" is a file that may
-        # stop playing where the parts meet. The parts are kept for a look, nothing is imported.
-        if run.returncode > 1 or (run.returncode == 1 and "append" in run.stdout.lower()):
-            joined.unlink(missing_ok=True)
-            raise RuntimeError(f"mkvmerge could not join the {len(parts)} parts: {run.stdout.strip()[-500:]}")
         for _, f in parts:
             f.unlink()
 
@@ -5091,7 +5111,8 @@ def automatic_episodes(config: dict) -> list[dict]:
 
 
 def main(episode_ids: list[int] | None = None, replace: bool = False, kind: str = "manual", numbering: dict | None = None,
-         batch: str | None = None, sonarr: str = "", proxy: str = "", video: dict | None = None, audio: str = "") -> int:
+         batch: str | None = None, sonarr: str = "", proxy: str = "", video: dict | None = None, audio: str = "",
+         extra: dict | None = None) -> int:
     config = read_file()
     settings = config.get("notifications") or {}
     try:
@@ -5110,7 +5131,8 @@ def main(episode_ids: list[int] | None = None, replace: bool = False, kind: str 
                         if episode_id not in by_id and (child := durable_child(batch, episode_id, sonarr)):
                             job_store().fail_child(batch, child.id, jobs.FailureClassification("child", "title"))
                 return sync(instance_config(inst, config) if inst else config, settings, episodes,
-                            manual=True, replace=replace, kind=kind, numbering=numbering, batch=batch, proxy=proxy, video=video, audio=audio)
+                            manual=True, replace=replace, kind=kind, numbering=numbering, batch=batch, proxy=proxy,
+                            video=video, audio=audio, extra=extra)
         if not sweep_lock.acquire(blocking=False):  # one automatic sweep at a time
             print("A sync is already running, nothing to do.")
             return 0
@@ -5198,7 +5220,8 @@ NUMBERING = ("season_map", "season_offset", "season_offset_from", "episode_offse
 
 
 def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: bool = False, kind: str = "auto",
-         numbering: dict | None = None, batch: str | None = None, proxy: str = "", video: dict | None = None, audio: str = "") -> int:
+         numbering: dict | None = None, batch: str | None = None, proxy: str = "", video: dict | None = None, audio: str = "",
+         extra: dict | None = None) -> int:
     series = config.get("series") or {}
     if numbering is not None:  # this download's own, in place of the series': the file keeps its own
         series = {k: {**{o: v for o, v in show.items() if o not in NUMBERING}, **numbering} for k, show in series.items()}
@@ -5214,6 +5237,9 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
         # replacing a file, only that language is accepted: the series' own after it would put its file back
         series = {k: {**show, "asked_audio": audio, **({"audio_accept": audio} if replace else {})} for k, show in series.items()}
         config = {**config, "series": series}
+    if extra:  # a Retry's own options, over the series'; the setup is untouched
+        series = {k: with_options(show, extra) for k, show in series.items()}
+        config = {**config, "series": series}
     episodes = list(episodes)
     if kind in ("auto", "burst"):  # switched off for this Sonarr: none of its new episodes
         episodes = [ep for ep in episodes if not off_in(instance(), series.get(ep["series"]["tvdbId"]) or {})]
@@ -5221,7 +5247,8 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
     # (a job's episode queued again once the job was over goes on in that same job)
     batch = batch or (f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}" if kind != "auto" and len(episodes) > 1 else None)
     job = {"episodes": episodes, "stubs": {}, "closed": False, "replace": replace,  # the rest: to pick it up after a restart
-           "kind": kind, "sonarr": (instance() or {}).get("name", ""), "proxy": proxy, "video": video, "audio": audio, "numbering": numbering}
+           "kind": kind, "sonarr": (instance() or {}).get("name", ""), "proxy": proxy, "video": video, "audio": audio,
+           "numbering": numbering, "extra": extra}
     if kind != "auto":  # picked by hand: the ones after the first show as queued in Activity
         for ep in episodes:
             show = series.get(ep["series"]["tvdbId"]) or {}
@@ -5233,10 +5260,11 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
         number_job(batch, kind == "retry")  # its place for a download slot: the order it was picked in (#10), a retry first
         with jobs_lock, capacity_lock:
             reserved_starts.discard(batch)
-            running_jobs[batch] = job  # a job's episode started again once it closed takes its place here
+            if batch not in running_jobs or extra is None:
+                running_jobs[batch] = job  # a job's episode started again once it closed takes its place here
             batch_jobs.setdefault(batch, []).append(job)
     try:
-        return run_episodes(config, settings, episodes, manual, replace, kind, batch, numbering)
+        return run_episodes(config, settings, episodes, manual, replace, kind, batch, numbering, extra=extra)
     finally:
         with jobs_lock:
             for episode_id in job["stubs"]:
@@ -5489,7 +5517,7 @@ def start_direct_worker(batch: str) -> threading.Thread | None:
 
 
 def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, replace: bool, kind: str, batch: str | None = None,
-                 numbering: dict | None = None) -> int:
+                 numbering: dict | None = None, extra: dict | None = None) -> int:
     series = config.get("series") or {}
     failures, started = 0, time.monotonic()
 
@@ -5625,7 +5653,7 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
                                   f"{why}. New episodes of this series are not downloaded until you check its numbering in DownStream.")
                 continue
             show = season_page(show, ep["seasonNumber"])  # a season on a page of its own downloads from there
-            show = with_job_options(show, batch)  # options changed for this job from Activity, over the series' own
+            show = with_options(show, extra) if extra is not None else with_job_options(show, batch)  # retry's own options or job options, over the series' own
 
             sxxeyy = f"S{ep['seasonNumber']:02}E{ep['episodeNumber']:02}"
             service_sxxeyy = sxxeyy if show.get("programmes") else service_episode(show, ep["seasonNumber"], ep["episodeNumber"])

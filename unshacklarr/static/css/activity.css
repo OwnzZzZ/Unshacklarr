@@ -230,7 +230,7 @@
 .con-detail.docked > .cd-raw { display: none; }  /* the output opens in the bar */
 .dock.open { flex-wrap: wrap; row-gap: var(--sp-2-5); position: relative; bottom: auto; }  /* open: in its place below the job, never over its title, controls or first rows */
 .dock.open > .cd-raw { flex: 1 0 100%; }  /* the bar grows upwards: the output above its line */
-.dock.open > .cd-raw .term { height: min(58dvh, 640px); }
+.dock.open > .cd-raw .term { height: min(36dvh, 380px); }  /* the job above stays in sight: its head and a few episodes */
 .dock.open .d-open svg { transform: rotate(180deg); }
 @media (min-width: 701px) { .dock .d-acts, .dock .d-sep { display: none; } }  /* the job's actions are in its head there */
 .con-none { margin: auto; text-align: center; color: var(--muted); max-width: 40ch; }

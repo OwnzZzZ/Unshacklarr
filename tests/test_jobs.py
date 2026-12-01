@@ -1418,3 +1418,9 @@ def test_direct_stored_selector_normalizes_on_read():
 def test_direct_output_rejects_sonarr_namespace(tmp_path, rel):
     with pytest.raises(jobs.DirectRequestValidationError):
         jobs.direct_output_path(str(tmp_path / rel), tmp_path)
+
+
+def test_convert_legacy_queue_preserves_retry_extra_options() -> None:
+    extra = {"options": {"--quality": "720"}, "service_options": {"-B": True}}
+    [job] = jobs.convert_legacy_queue({BATCH: {"episodes": [70], "kind": "retry", "extra": extra}})
+    assert job.request.runtime_options()["extra"] == extra

@@ -369,7 +369,7 @@
   .cd-stats { gap: var(--sp-3) 22px; } .cd-stats b { font-size: var(--fs-title3); white-space: nowrap; }  /* figures, a step down from the desktop's; the row wraps */
   .cd-stats div:nth-child(4) { display: none; }
   .cd-foot { display: flex; flex-wrap: wrap; gap: var(--sp-2-5); }
-  .cd-foot .btn { flex: 1; min-height: 44px; }
+  .cd-foot .btn { flex: 1 1 auto; min-height: 44px; white-space: nowrap; }  /* five buttons: a second row, never a label on two lines */
   .dock { bottom: var(--tabbar-top); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-2-5); gap: var(--sp-2); flex-wrap: wrap; row-gap: var(--sp-2); }
   .dock .d-mid, .dock .d-l1 { min-width: max-content; }  /* the episode and its percent whole (the line is hidden here) */
   .dock:has(.d-acts > :nth-child(4)) .d-mid { flex-basis: 100%; }  /* four buttons or more: on a row of their own, under it */
@@ -378,8 +378,8 @@
   .con-detail.docked-acts .cd-foot { display: none; }  /* Keep actions that have no dock button in the footer. */
   .con-detail.docked-acts .cd-foot:has(:is([data-fk="delete"], [data-fk="sign-in"])) { display: flex; }
   .con-detail.docked-acts .cd-foot .btn:not([data-fk="delete"], [data-fk="sign-in"]) { display: none; }
-  /* one budget, both measured: a status row, a taller tab bar or the save bar under the dock takes its room, down to a few lines */
-  .dock.open > .cd-raw .term { height: max(80px, calc(100dvh - var(--header-bottom) - var(--tabbar-top) - var(--dock-raise, 0px) - 194px)); min-height: 0; }
+  /* one budget, both measured: capped at 30dvh so the job above stays in sight, and shrunk further for a status row, taller tab bar or save bar */
+  .dock.open > .cd-raw .term { height: min(30dvh, max(80px, calc(100dvh - var(--header-bottom) - var(--tabbar-top) - var(--dock-raise, 0px) - 194px))); min-height: 0; }
   .cd-tracks .t { grid-template-columns: 1fr auto; } .cd-tracks .t .bar { grid-column: 1 / -1; grid-row: 2; }
   .cd-raw .term { height: 60dvh; min-height: 280px; }
   .icon-hide { opacity: .8; width: 36px; height: 36px; }

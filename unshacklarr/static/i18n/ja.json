@@ -2463,5 +2463,14 @@
  "{0} lists season {1} as a separate series: {2} ({3} episodes).": "{0}はシーズン{1}を別シリーズとして扱っています：{2}（{3}エピソード）。",
  "{0} on": "{0} オン",
  "{0} that day{1}: select to change": "その日は{0}{1}：選択して変更",
- "Choose Clear {0} failed to permanently delete only failed entries, or Clear {1} to delete all finished downloads and their Unshackle output. Removed entries cannot be brought back. Downloads in progress stay. Your files and Sonarr are not touched.": "失敗した項目のみを完全に削除するには「失敗した {0} 件を削除」を、完了したすべてのダウンロードと Unshackle の出力を削除するには「{1} を削除」を選択してください。削除した項目は元に戻せません。進行中のダウンロードは残ります。ファイルと Sonarr には影響しません。"
+ "Choose Clear {0} failed to permanently delete only failed entries, or Clear {1} to delete all finished downloads and their Unshackle output. Removed entries cannot be brought back. Downloads in progress stay. Your files and Sonarr are not touched.": "失敗した項目のみを完全に削除するには「失敗した {0} 件を削除」を、完了したすべてのダウンロードと Unshackle の出力を削除するには「{1} を削除」を選択してください。削除した項目は元に戻せません。進行中のダウンロードは残ります。ファイルと Sonarr には影響しません。",
+ "Retry with…": "オプションを変えて再試行…",
+ "Retry with other download options, this time only": "今回だけ別のダウンロードオプションで再試行",
+ "Retry {0} with": "{0} を次の設定で再試行",
+ "For this download only. It starts from the series' options; the series itself does not change.": "今回のダウンロードのみ。シリーズのオプションから始まります。シリーズ自体は変わりません。",
+ "{0} {1}: downloading again, with these options": "{0} {1}: このオプションで再ダウンロード中",
+ "the next episode comes 0 to 600 minutes later": "次のエピソードは 0〜600 分後",
+ "the next episode comes a whole number of minutes later": "次のエピソードは整数の分数だけ後",
+ "Not monitored in {0}": "{0} で監視されていません",
+ "Nothing downloads by itself: monitor it there.": "自動では何もダウンロードされません。そちらで監視してください。"
 }

@@ -2494,5 +2494,14 @@
  "{0} lists season {1} as a separate series: {2} ({3} episodes).": "{0} liste la saison {1} comme une série séparée : {2} ({3} épisodes).",
  "{0} on": "{0} activé",
  "{0} that day{1}: select to change": "{0} ce jour-là{1} : sélectionner pour modifier",
- "Choose Clear {0} failed to permanently delete only failed entries, or Clear {1} to delete all finished downloads and their Unshackle output. Removed entries cannot be brought back. Downloads in progress stay. Your files and Sonarr are not touched.": "Choisissez Effacer {0} en échec pour supprimer définitivement uniquement les échecs, ou Effacer {1} pour supprimer tous les téléchargements terminés et leur sortie Unshackle. Les entrées supprimées ne peuvent pas être récupérées. Les téléchargements en cours restent. Vos fichiers et Sonarr ne sont pas touchés."
+ "Choose Clear {0} failed to permanently delete only failed entries, or Clear {1} to delete all finished downloads and their Unshackle output. Removed entries cannot be brought back. Downloads in progress stay. Your files and Sonarr are not touched.": "Choisissez Effacer {0} en échec pour supprimer définitivement uniquement les échecs, ou Effacer {1} pour supprimer tous les téléchargements terminés et leur sortie Unshackle. Les entrées supprimées ne peuvent pas être récupérées. Les téléchargements en cours restent. Vos fichiers et Sonarr ne sont pas touchés.",
+ "Retry with…": "Relancer avec…",
+ "Retry with other download options, this time only": "Relancer avec d'autres options de téléchargement, cette fois seulement",
+ "Retry {0} with": "Relancer {0} avec",
+ "For this download only. It starts from the series' options; the series itself does not change.": "Pour ce téléchargement seulement. On part des options de la série ; la série elle-même ne change pas.",
+ "{0} {1}: downloading again, with these options": "{0} {1} : nouveau téléchargement, avec ces options",
+ "the next episode comes 0 to 600 minutes later": "l'épisode suivant arrive de 0 à 600 minutes plus tard",
+ "the next episode comes a whole number of minutes later": "l'épisode suivant arrive un nombre entier de minutes plus tard",
+ "Not monitored in {0}": "Non surveillée dans {0}",
+ "Nothing downloads by itself: monitor it there.": "Rien ne se télécharge tout seul : surveillez-la là-bas."
 }

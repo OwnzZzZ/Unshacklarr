@@ -1517,7 +1517,7 @@ def _sync_options(entry: Mapping[str, object]) -> tuple[str | None, dict[str, ob
     texts = {key: _expect(entry[key], str) for key in ("proxy", "audio", "kind") if key in entry}
     _require(all(value.strip() for value in texts.values()), "Expected non-empty legacy option")
     options: dict[str, object] = {"kind": "manual", "replace": _expect(entry.get("replace", False), bool), **texts}
-    options.update({key: _object(entry[key]) for key in ("options", "service_options", "video") if key in entry})
+    options.update({key: _object(entry[key]) for key in ("options", "service_options", "video", "extra") if key in entry})
     if "numbering" in entry:
         options["numbering"] = _numbering(entry["numbering"])
     return sonarr.strip() or None, {key: _freeze_json(item, (key,)) for key, item in options.items()}

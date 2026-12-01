@@ -3545,7 +3545,9 @@ def test_a_broadcast_schedule_is_checked_on_save(tmp_path, monkeypatch):
                                 "per_evening": "1", "evenings": {"2026-10-07": "2"}}, "Cat's Eyes")
     assert plan == {"from": "S01E02", "start": "2026-09-30", "time": "20:39", "every": "weekly", "days": [2],  # its start day
                     "per_evening": 1, "evenings": {"2026-10-07": 2}}
-    for bad in ({"start": "", "time": "20:39"}, {"start": "2026-09-30", "time": "8pm"}, {"start": "2026-09-30", "time": "20:39", "per_evening": 12}):
+    assert web.check_broadcast({"start": "2026-09-30", "time": "20:39", "gap": "43"}, "x")["gap"] == 43
+    for bad in ({"start": "", "time": "20:39"}, {"start": "2026-09-30", "time": "8pm"}, {"start": "2026-09-30", "time": "20:39", "per_evening": 12},
+                {"start": "2026-09-30", "time": "20:39", "gap": 700}, {"start": "2026-09-30", "time": "20:39", "gap": "soon"}):
         try:
             web.check_broadcast(bad, "x")
             raise AssertionError(bad)
@@ -4277,6 +4279,97 @@ def test_a_retry_asks_the_service_what_its_attempt_asked(tmp_path, monkeypatch):
 
     asyncio.run(go())
     assert asked == [([70], by_title), ([71], None), ([70], None)]
+
+
+def test_a_retry_with_options_downloads_with_them_this_once(tmp_path, monkeypatch):
+    import asyncio
+    from aiohttp.test_utils import TestClient, TestServer
+    monkeypatch.setenv("UNSHACKLARR_DATA", str(tmp_path))
+    import unshacklarr.sync
+    import unshacklarr.web
+    importlib.reload(unshacklarr.sync)
+    web = importlib.reload(unshacklarr.web)
+    web.write_config({**web.read_config(), "auth": {"password": web.hash_password("password1"), "secret": "s1"}})
+    asked = []
+    def run(ids, **kw):
+        asked.append(kw.get("extra"))
+        store = web.sonarr_sync.job_store()
+        job = store.get_job(kw["batch"])
+        store.complete_child(job.id, job.children[0].id)
+
+    monkeypatch.setattr(web, "run_sync", run)
+    monkeypatch.setattr(web, "cdm_refusal", lambda ids: "")
+    monkeypatch.setattr(web, "known_services", lambda: None)
+    monkeypatch.setattr(web.options, "dl_specs", lambda: [{"flag": "--quality", "kind": "text"}, {"flag": "--no-proxy", "kind": "flag"}])
+
+    async def go():
+        async with TestClient(TestServer(web.app)) as browser:
+            page = {"X-Unshackle": "1"}
+            await browser.post("/api/login", json={"password": "password1"}, headers=page)
+            ok = await browser.post("/api/download", headers=page, json={"episodeIds": [70], "retry": True, "service": "DSNP",
+                                                                     "options": {"--quality": "720"}, "service_options": {"-B": True}})
+            assert ok.status == 200
+            bad = await browser.post("/api/download", headers=page, json={"episodeIds": [70], "retry": True, "options": {"--nope": True}})
+            assert bad.status == 400
+            assert (await browser.post("/api/download", json={"episodeIds": [70], "retry": True}, headers=page)).status == 200
+
+    asyncio.run(go())
+    assert asked == [{"options": {"--quality": "720"}, "service_options": {"-B": True}}, None]
+    show = {"service": "DSNP", "options": {"--quality": "1080", "--no-proxy": True}}
+    assert web.sonarr_sync.with_options(show, {"options": {"--quality": "720", "--no-proxy": False}})["options"] == {"--quality": "720", "--no-proxy": False}
+
+
+def test_retry_with_options_survives_running_job_and_restart_and_keeps_direct_boundary(tmp_path, monkeypatch):
+    from unshacklarr import jobs
+
+    web = reloaded_web(tmp_path, monkeypatch)
+    sync = web.sonarr_sync
+    monkeypatch.setattr(web, "cdm_refusal", lambda ids: "")
+    monkeypatch.setattr(web, "known_services", lambda: None)
+    monkeypatch.setattr(web.options, "dl_specs", lambda: [{"flag": "--quality", "kind": "text"}, {"flag": "--no-proxy", "kind": "flag"}])
+    store = sync.job_store()
+    batch = store.admit(web.download_request([70, 71], "", "manual", False, None)).job_id
+    store.fail_child(batch, "sonarr:70", jobs.classify_failure())
+    # Parent job is still running: retry-with-options must NOT join_job into the running loop
+    running_job = {"episodes": [], "stubs": {}, "closed": False, "replace": False, "extra": None}
+    sync.running_jobs[batch] = running_job
+    joined = Mock(return_value=True)
+    monkeypatch.setattr(web, "join_job", AsyncMock(side_effect=joined))
+    launched = []
+    monkeypatch.setattr(web, "run_sync", lambda ids, **kw: launched.append((ids, kw.get("batch"), kw.get("extra"))))
+
+    def post(body):
+        return asyncio.run(web.download(SimpleNamespace(json=AsyncMock(return_value=body))))
+
+    extra_body = {"episodeIds": [70], "retry": True, "batch": batch, "service": "DSNP",
+                  "options": {"--quality": "720"}, "service_options": {"-B": True}}
+    assert json.loads(post(extra_body).body)["outcome"] == "added"
+    joined.assert_not_called()
+    expected_extra = {"options": {"--quality": "720"}, "service_options": {"-B": True}}
+    assert launched == [([70], batch, expected_extra)]
+    assert store.get_job(batch).request.options_for_item("sonarr:70")["extra"] == expected_extra
+
+    # Restart restores extra onto the retried episode group
+    sync.running_jobs.clear()
+    launched.clear()
+    assert web.resume_queue() == 2
+    assert ([70], batch, expected_extra) in launched
+    assert ([71], batch, None) in launched
+
+    # add_to_job refuses to append normal work onto an extra-overridden job
+    sync.running_jobs[batch] = {"episodes": [], "stubs": {}, "closed": False, "replace": False, "extra": expected_extra}
+    assert sync.add_to_job(batch, {"id": 72}, {"service": "DSNP"}, False) is False
+
+    # Direct-only keys mixed with episodeIds or malformed option types are refused
+    for bad in (
+        {"episodeIds": [70], "titleId": "abc"},
+        {"episodeIds": [70], "serviceOptions": {"-B": True}},
+        {"episodeIds": [70], "options": "bad"},
+        {"episodeIds": [70], "service_options": ["bad"]},
+        {"episodeIds": [70], "options": {"--quality": "720"}, "service": 123},
+    ):
+        with pytest.raises(web.web.HTTPBadRequest):
+            post(bad)
 
 
 def test_a_newer_release_is_told_and_github_out_of_reach_keeps_the_last_answer(tmp_path, monkeypatch):

@@ -21,11 +21,6 @@ Every change worth knowing, newest first. The format follows
   everyone together, and `X-Real-IP` is believed only from the proxy's addresses listed in Settings, Account. Behind
   a reverse proxy, list its addresses there, even without signing in through it: until then, every client behind it
   shares one limit. (#212)
-- **aiohttp 3.14.4.** Eight advisories fixed, three of them high: the server no longer waits without end for a
-  request's headers, can no longer be made to use too much memory, CPU or file descriptors, and parses requests more
-  strictly. (#24)
-- **certifi 2026.10.23.** The emSign root certificates, whose intermediate keys were compromised, are no longer
-  trusted for Unshacklarr's own HTTPS connections (a critical advisory).
 
 ### Added
 
@@ -35,73 +30,23 @@ Every change worth knowing, newest first. The format follows
 - Added six Australian series to the matching corpus, one each on 9Now, 7plus, ABC iview, SBS On Demand, Stan and
   Binge, so their numbering is tested: RBT's S05E166 on 9Now, Bluey's Auslan S01E01 (Sonarr's S01E16), Stan's Will &
   Grace Christmas collection and Binge's reordered Crimes That Shook Australia. (#317)
-**📦 Long jobs**
-- **A bar at the bottom of a job.** The episode going on stays in sight however long the job; one tap on the bar opens
-  its output, a click beside folds it. On a phone, the job's buttons are in it too.
-- **Show or hide a job's episodes.** Click Done, Queued, Failed… in a job to hide those episodes or show them again.
-- **Options of a job.** While it runs, its download and service options can be changed for the episodes still to
-  come, starting from the ones they have now; the series stays as it is.
-- **Retry the failed episodes while the job runs**, and a retry goes before the episodes still to come.
-- **A job survives a restart.** Its queued episodes are kept on disk and queued again when Unshacklarr starts; a paused
-  job stays paused.
-- **Delete the job.** A job that is over leaves the history in one click.
-- **The video's codec in Activity.** Video 1080p SDR H.265: the codec asked while it downloads, the file's once made.
-
-**🌐 Proxies**
-- **A proxy that fails is tried again**, at once, 3 times, each on another server of the provider (nordvpn:fr). If it
-  still fails, the job pauses and you are told, instead of failing every episode left.
-
-**🎧 Services and languages**
 - **A daily check of every service.** Once a day, and while no download runs, each service a series uses is searched,
   its series listed, and the tracks of its latest episode asked for, through Unshackle only (no download, no licence).
   A stage that fails is told once in the bell, and again when it recovers; a stale sign-in shows as a sign-in failure.
   The last result of each service is in Settings › Services, which also has Check now. (#319)
-- **orig in the accepted audio languages.** Each series' original language as Sonarr gives it, so "orig, fr" works for
-  every series at once. In Settings › Download options.
-- **Clear one service's cache.** In Settings › Per service, without logging every other service out. Unshacklarr
-  needs to see Unshackle's Cache folder (`CACHE_DIR` with Docker).
-- **Any service option.** A flag the service on a remote server knows, such as AMZN's `-B`, can be written as is in a
-  service's or a series' options.
-- **The API speaks the service's numbering.** `"numbering": "service"` takes Disney+'s S04E05 for the episode it is in
-  Sonarr, and `"audio": "fr"` lets Unshacklarr decide: download, download again, or add the French track.
-
-**🧩 Unshackle after 6.0.0**
-- **A remote server's login questions.** An OTP or a PIN its login asks while it lists a series comes to the bell,
-  with a field to answer.
-- **What your Unshackle supports**, in Settings › Unshackle, each with what it needs; a series set to `--remote` on
-  an Unshackle that cannot run it is told in the bell.
-- **Its log, errors by service and remote sessions** in Settings › Unshackle, even in Docker, once `unshackle.yaml`
-  has a `serve: dashboard: key:` and Unshacklarr sees that file.
-- **Restart waits for the downloads**, with that key too: Restart in Settings › Unshackle says Unshackle is busy
-  instead of cutting them.
-- **`--generate-dv`.** With `-r HYBRID`, Dolby Vision made from the HDR10+ when a title has none. In Download options.
-- **Proxies by network or IP.** `nordvpn:fr@187.14.108.15`, `nordvpn:ca@-datacamp`: the API's `proxy` takes them.
-- **Clear finished**, in Settings › Unshackle › Maintenance: Unshackle forgets its finished downloads.
-- **The editor knows the new keys** of `unshackle.yaml`: `codec_names`, `muxing.track_names`, `original_label`…
-
-**⏰ Release times**
-- **Next episode.** Two episodes the same evening, published one after the other: the second is tried that many
-  minutes later. In a series' When.
-
-**📶 Quality ladders, simpler**
-- **Ladders as chips.** A service or a series picks its ladder in one tap; Edit ladders leads to Settings, Quality.
-- **What the ladder takes over is said.** `--quality`, `--vcodec` and `--vbitrate-range` set at that level are flagged
-  with one button to remove them; with a ladder they are no longer applied, and the command shows the ladder's video.
-- **A highest bitrate per step.** 1080p up to 6000 kbps, 4K at its best: a cap on one step only.
-- **Try unlisted codecs.** A ladder can try its AV1 or H.265 step even when the service lists only H.264, as Amazon
-  does through serve.
-
-**🗂️ Several Sonarr, scripts and checks**
-- **Service options per Sonarr.** A series' 4K or AV1 copy can use another profile or flags, in its Libraries, Advanced.
-- **After download.** Each episode downloaded is posted as JSON to your script: series, Sonarr, episode and file paths.
-- **Read-only files.** The Cookies page lists Unshackle's files it can no longer write, often left to root by a
-  `docker exec`.
-- **Search by any title.** The series search also finds a series by its other titles in Sonarr and its name in files.
 
 **💾 Saving**
 - **Discard unsaved changes.** The bar at the bottom has a Discard changes button next to Save changes: it puts the
   settings back as last saved, a notification address you removed included, and says "Unsaved changes" to a screen
   reader when it shows. (#280)
+
+**🆕 Sonarr 5, on this branch until it is out of beta**
+- **Languages.** Your files without your audio languages, read from Sonarr 5's own tracks: watch them for the
+  preferred audio, or download them again. In Activity.
+- **Titles in your language.** A series whose titles Sonarr gives in English offers, on its page, to have them in
+  yours: its episodes then match the service's better.
+- **Episode order.** A series Sonarr numbers in another order (DVD, Netflix…) says so in its Numbering; when that
+  order changes, its new episodes wait until you confirm the numbering.
 
 ### Changed
 
@@ -117,7 +62,6 @@ Every change worth knowing, newest first. The format follows
   folder are all still used. To switch, run `docker compose down` first, then rename the service and
   `container_name` in `docker-compose.yml`, keeping `name: unshacklarr` (named volumes belong to the project), and
   `docker compose up -d`. (#404)
-
 - Made selection look the same everywhere: anything you pick one of (tabs, view filters, option rows, the Settings menu,
   season and section pickers) shows a lime tint with a lime outline, and the old grey highlight is gone. A lime
   outline now only means selected: series being downloaded, running downloads and today no longer borrow it. (#403)
@@ -147,7 +91,6 @@ Every change worth knowing, newest first. The format follows
 - Changed the app's colours to the DownStream palette and replaced the padlock logo with the DownStream mark in the
   header, sign-in, setup, favicon, home-screen icons and README. (#395)
 - Split the web interface stylesheet into smaller files without changing how the app looks. (#355)
-
 - Grouped repeated Activity failures by provider, HTTP status, and full reason while keeping labels short, listed affected episodes for mixed failures, and kept Retry prominent when a failure could be temporary. (#358)
 - Grouped Settings into six sections with shorter headers and jump links, while keeping existing Settings links working. (#354)
 - Kept Series wall filters on one desktop toolbar and made every filter and action reachable on phones without sideways scrolling. (#352)
@@ -166,14 +109,11 @@ Every change worth knowing, newest first. The format follows
 - Enlarged small touch controls across Series, Activity, Settings and dialogs.
 - Made Escape dismiss tooltips.
 - Added service names and individual downloads to Catch up, tightened Waiting and Upgrades, and added Fix sign-in to failed jobs that need it. (#353)
-
 - Made the Schedule toolbar fit smaller screens, showed more episodes with artwork in Week view, and moved episode actions ahead of the command. (#352)
 - Made the Series drawer more compact, with expandable subtitle lists, fewer toolbar rows, and clearer episode status when file details are unavailable. (#352)
-
 - Kept the header in view while scrolling, moved version details to Settings, and made Inbox filters and episode lists easier to read on small screens. (#351)
 - Gave service names more room in Settings and showed service names instead of codes on CDM devices. (#357)
 - Switched to a dark theme with lime highlights and removed the light theme and Appearance setting. (#375)
-
 - Fewer things ask for attention. The Settings sections no longer carry a "New" badge, the version no longer counts new options, and Activity hides a history filter with nothing under it, keeping All and the one you picked.
 - Less stands between you and the content. On a phone, the Series filters sit in one row that scrolls sideways under the search, and each choice above them takes one line. The Schedule puts Reload beside the sync line and Week/Month beside its filter. In Activity, the five shortcuts sit in two columns, so the history starts higher on every screen.
 - **Success has its own green, apart from the teal accent.** Healthy status dots, "Downloaded" notifications, valid cookie pills, a working CDM and finished job steps no longer share the teal that marks what is selected or being downloaded. (#280)
@@ -258,7 +198,6 @@ Every change worth knowing, newest first. The format follows
 - Stopped late Activity responses from opening downloads behind another tab or an overlay.
 - Cleared stale run details when returning to Activity from another tab.
 - Restored the open Activity detail when reloading on a phone so Back returned to the list.
-
 - Fixed cramped mobile layouts and focus indicators, made routine controls neutral, and added a retry when startup data failed to load.
 - Preserved unread notifications when the Inbox failed to load, added a retry, and made browser Back close the full Inbox without leaving the page.
   Enlarged touch targets and kept Activity figures readable on narrow screens.
@@ -267,7 +206,6 @@ Every change worth knowing, newest first. The format follows
 - Kept the Devices heading in view after loading, moved focus to newly opened Settings sections, and fixed the Add audio track shortcut's focus.
 - Kept Settings jump targets in view as data loaded, preserved open forms between jumps, and corrected card heading levels and missing translations.
 - Prevented repeat submissions in Catch up and let users retry if the request failed or a refreshed list still showed the episode as missing. (#353)
-
 - Prevented repeat Catch up downloads after switching views, kept keyboard focus on failed requests, and showed Fix sign-in even while other episodes were still queued.
 - Kept selected library names and sort labels from getting cut off in the Series filters.
 - Kept Sort with the Series filters when a longer label needed more room.
@@ -522,35 +460,6 @@ Every change worth knowing, newest first. The format follows
 - Activity no longer draws older download progress over newer progress when a history reload ends.
 - Two syncs of one job (a retry beside it) both waiting for a full server no longer leave the second waiting forever once the first gets in.
 - A diagnostic no longer shows a URL's query secrets when both its password and its query hold an `@`.
-- **A service's failed login is no longer called a refused API key.** Serve's own reason is shown instead, so you
-  don't look for a fault in a key that works. (#25, by mj23au)
-- **Service options now reach a remote server.** `-B`, `--atmos` and the others were left out of a download through it.
-- **A broadcast's time is the release time when none is set.** An episode is tried the minute it airs, not at the next sync.
-- **The gap to the next episode and the release day count from the broadcast's time too.** They were dropped on save without a release time.
-- **Video files a service refuses are no longer blamed on its cookies.** The message points to the download's proxy instead.
-- **A page open in another tab no longer undoes your changes.** A save only sends what it changed; the same thing
-  changed in two places is refused with a message to reload. Settings edited by hand apply without a restart.
-- **A Sonarr taken out of Settings no longer blocks saving a series** that had options for it.
-- **The real error on Activity.** A failure that only said "exit code 1" now shows the last error it logged.
-- **An episode not out yet is no longer a failure.** Unshackle's "No titles found" is read as *not on the service yet*: tried again, and the release-time tries go on.
-- **A service's `--profile` stays the service's.** Netflix's `--profile PRK_DO` was taken as an account profile and
-  shown before the service in the command.
-- **Activity no longer freezes with a large job.** The episodes that don't change are no longer redrawn every second.
-- **More episodes found by their title.** "TBC" counts as no title, like "TBA"; TVDB's "PAGE 14 Donjon" is Netflix's
-  "Donjon"; a title only translated ("Dungeon", "Donjon") is no longer marked *Other title*.
-- **Quality ladders with `--remote`.** A remote download reads the episode's tracks too, so its ladder and languages
-  are checked before it starts instead of failing.
-- **No false alarm before a premiere.** A new series or season with nothing out yet is no longer told to check its URL.
-- **The output's scrollbar can be dragged.** The text covered it when the output was wider than its box.
-- **Seasons on the service on a phone.** The field gets the full keyboard, so `=` and `,` can be typed.
-- **`--remote` with the official Unshackle.** A download through a remote server and its options now go through
-  Unshackle's own API (after 6.0.0); with 6.0.0, Per service says the options are not known and to write them as is.
-- **A series downloaded through `--remote` is also listed and searched there.** Its episodes no longer start the
-  service here, where it may not be set up (NF stopped with "Service NF exited").
-- **Retries with Unshackle after 6.0.0.** A network or service hitch it now answers with 424, and a server about to
-  restart, are tried again as before.
-- **No more false cookie warnings.** Crave's load balancer cookies (a week) and Apple's `utsdc` (an hour) no longer
-  count as the date the login ends.
 - **Renaming a Sonarr no longer breaks its pages until Save.** Catch up, Upgrades, the library check and folder
   browser, and a series' episodes keep using the name the server knows, and switch to the new one once it is saved.
 - **A second Save from an older tab no longer undoes another tab's change.** After a Save, the page takes the
@@ -585,14 +494,6 @@ Every change worth knowing, newest first. The format follows
   just started into, they now say it is downloading instead of deleting or importing it.
 - **Stop stops.** Pressed between two tries, during a fallback try, or on a job's second or later episode before
   its download began, the episode was downloaded and imported anyway; it now ends as stopped.
-
-**🆕 Sonarr 5, on this branch until it is out of beta**
-- **Languages.** Your files without your audio languages, read from Sonarr 5's own tracks: watch them for the
-  preferred audio, or download them again. In Activity.
-- **Titles in your language.** A series whose titles Sonarr gives in English offers, on its page, to have them in
-  yours: its episodes then match the service's better.
-- **Episode order.** A series Sonarr numbers in another order (DVD, Netflix…) says so in its Numbering; when that
-  order changes, its new episodes wait until you confirm the numbering.
 - Activity's progress bar no longer steps back for a moment when the history is reloaded: a download the live feed has just drawn keeps its newer progress. (#133)
 - Switching quickly between a series' libraries (main and 4K) no longer leaves the other library's episodes on screen: the slower answer is dropped, so Download no longer sends one library's episodes to the other. (#193)
 - A download of a series in one library (main or 4K) no longer greys out and marks the same episodes as downloading in the series' other library. (#245)
@@ -611,6 +512,119 @@ Every change worth knowing, newest first. The format follows
 - A sign-in question in the bell is now crossed off when the service asks a new one ("wrong code, try again"), and when the download fails or is stopped while it was asking, instead of staying open.
 - Quiet hours typed by hand without quotes (`from: 23:00`, which the settings file reads as a number) no longer break every notification and the check that sends the held summary; a time that cannot be read now means no quiet hours.
 - The summary of messages held during the quiet hours is no longer lost when every address fails as they end: it is kept and tried again the next minute, and messages that arrived while it was going out are kept too.
+
+## [1.6.0] - 2026-11-25
+
+Long jobs you can steer while they run, proxies that hold, ready for Unshackle 7, and a security update of
+aiohttp: update soon if Unshacklarr can be reached from outside your network.
+
+### Security
+
+- **aiohttp 3.14.4.** Eight advisories fixed, three of them high: the server no longer waits without end for a
+  request's headers, can no longer be made to use too much memory, CPU or file descriptors, and parses requests more
+  strictly. (#24)
+- **certifi 2026.10.23.** The emSign root certificates, whose intermediate keys were compromised, are no longer
+  trusted for Unshacklarr's own HTTPS connections (a critical advisory).
+
+### Added
+
+**📦 Long jobs**
+- **A bar at the bottom of a job.** The episode going on stays in sight however long the job; one tap on the bar opens
+  its output, a click beside folds it. On a phone, the job's buttons are in it too.
+- **Show or hide a job's episodes.** Click Done, Queued, Failed… in a job to hide those episodes or show them again.
+- **Options of a job.** While it runs, its download and service options can be changed for the episodes still to
+  come, starting from the ones they have now; the series stays as it is.
+- **Retry the failed episodes while the job runs**, and a retry goes before the episodes still to come.
+- **Retry with other options.** An attempt's Retry with… downloads it once with other download or service options,
+  starting from the series' own; the series stays as it is.
+- **A job survives a restart.** Its queued episodes are kept on disk and queued again when Unshacklarr starts; a paused
+  job stays paused.
+- **Delete the job.** A job that is over leaves the history in one click.
+- **The video's codec in Activity.** Video 1080p SDR H.265: the codec asked while it downloads, the file's once made.
+
+**🌐 Proxies**
+- **A proxy that fails is tried again**, at once, 3 times, each on another server of the provider (nordvpn:fr). If it
+  still fails, the job pauses and you are told, instead of failing every episode left.
+
+**🎧 Services and languages**
+- **orig in the accepted audio languages.** Each series' original language as Sonarr gives it, so "orig, fr" works for
+  every series at once. In Settings › Download options.
+- **Clear one service's cache.** In Settings › Per service, without logging every other service out. Unshacklarr
+  needs to see Unshackle's Cache folder (`CACHE_DIR` with Docker).
+- **Any service option.** A flag the service on a remote server knows, such as AMZN's `-B`, can be written as is in a
+  service's or a series' options.
+- **The API speaks the service's numbering.** `"numbering": "service"` takes Disney+'s S04E05 for the episode it is in
+  Sonarr, and `"audio": "fr"` lets Unshacklarr decide: download, download again, or add the French track.
+
+**🧩 Unshackle 7**
+- **A remote server's login questions.** An OTP or a PIN its login asks while it lists a series comes to the bell,
+  with a field to answer.
+- **What your Unshackle supports**, in Settings › Unshackle, each with what it needs; a series set to `--remote` on
+  an Unshackle that cannot run it is told in the bell.
+- **Its log, errors by service and remote sessions** in Settings › Unshackle, even in Docker, once `unshackle.yaml`
+  has a `serve: dashboard: key:` and Unshacklarr sees that file.
+- **Restart waits for the downloads**, with that key too: Restart in Settings › Unshackle says Unshackle is busy
+  instead of cutting them.
+- **`--generate-dv`.** With `-r HYBRID`, Dolby Vision made from the HDR10+ when a title has none. In Download options.
+- **`--include-sample`**: a 60 second sample of each file, in a Sample folder next to it. In Download options.
+- **Proxies by network or IP.** `nordvpn:fr@187.14.108.15`, `nordvpn:ca@-datacamp`: the API's `proxy` takes them.
+- **Clear finished**, in Settings › Unshackle › Maintenance: Unshackle forgets its finished downloads.
+- **The editor knows the new keys** of `unshackle.yaml`: `codec_names`, `muxing.track_names`, `original_label`…
+
+**⏰ Release times**
+- **Next episode.** Two episodes the same evening, published one after the other: the second is tried that many
+  minutes later. In a series' When, and in its Broadcast schedule, where it spaces the episodes' times.
+
+**📶 Quality ladders, simpler**
+- **Ladders as chips.** A service or a series picks its ladder in one tap; Edit ladders leads to Settings, Quality.
+- **What the ladder takes over is said.** `--quality`, `--vcodec` and `--vbitrate-range` set at that level are flagged
+  with one button to remove them; with a ladder they are no longer applied, and the command shows the ladder's video.
+- **A highest bitrate per step.** 1080p up to 6000 kbps, 4K at its best: a cap on one step only.
+- **Try unlisted codecs.** A ladder can try its AV1 or H.265 step even when the service lists only H.264, as Amazon
+  does through serve.
+
+**🗂️ Several Sonarr, scripts and checks**
+- **Service options per Sonarr.** A series' 4K or AV1 copy can use another profile or flags, in its Libraries, Advanced.
+- **After download.** Each episode downloaded is posted as JSON to your script: series, Sonarr, episode and file paths.
+- **Read-only files.** The Cookies page lists Unshackle's files it can no longer write, often left to root by a
+  `docker exec`.
+- **Search by any title.** The series search also finds a series by its other titles in Sonarr and its name in files.
+- **Not monitored.** A series' page warns when a Sonarr it downloads for doesn't monitor it: nothing would come by itself.
+
+### Fixed
+
+- **A service's failed login is no longer called a refused API key.** Serve's own reason is shown instead, so you
+  don't look for a fault in a key that works. (#25, by mj23au)
+- **Service options now reach a remote server.** `-B`, `--atmos` and the others were left out of a download through it.
+- **A broadcast's time is the release time when none is set.** An episode is tried the minute it airs, not at the next sync.
+- **The gap to the next episode and the release day count from the broadcast's time too.** They were dropped on save without a release time.
+- **Video files a service refuses are no longer blamed on its cookies.** The message points to the download's proxy instead.
+- **A page open in another tab no longer undoes your changes.** A save only sends what it changed; the same thing
+  changed in two places is refused with a message to reload. Settings edited by hand apply without a restart.
+- **A Sonarr taken out of Settings no longer blocks saving a series** that had options for it.
+- **The real error on Activity.** A failure that only said "exit code 1" now shows the last error it logged.
+- **An episode not out yet is no longer a failure.** Unshackle's "No titles found" is read as *not on the service yet*: tried again, and the release-time tries go on.
+- **A service's `--profile` stays the service's.** Netflix's `--profile PRK_DO` was taken as an account profile and
+  shown before the service in the command.
+- **Activity no longer freezes with a large job.** The episodes that don't change are no longer redrawn every second.
+- **More episodes found by their title.** "TBC" counts as no title, like "TBA"; TVDB's "PAGE 14 Donjon" is Netflix's
+  "Donjon"; a title only translated ("Dungeon", "Donjon") is no longer marked *Other title*.
+- **Quality ladders with `--remote`.** A remote download reads the episode's tracks too, so its ladder and languages
+  are checked before it starts instead of failing.
+- **No false alarm before a premiere.** A new series or season with nothing out yet is no longer told to check its URL.
+- **The output's scrollbar can be dragged.** The text covered it when the output was wider than its box.
+- **Seasons on the service on a phone.** The field gets the full keyboard, so `=` and `,` can be typed.
+- **`--remote` with the official Unshackle.** A download through a remote server and its options now go through
+  Unshackle's own API (Unshackle 7); with 6.0.0, Per service says the options are not known and to write them as is.
+- **A series downloaded through `--remote` is also listed and searched there.** Its episodes no longer start the
+  service here, where it may not be set up (NF stopped with "Service NF exited").
+- **Retries with Unshackle 7.** A network or service hitch it now answers with 424, and a server about to
+  restart, are tried again as before.
+- **Unshackle 7 starts when Unshacklarr runs it itself.** It now asks for the key on its health check, so Unshacklarr
+  waited 90 s and gave up.
+- **Parts joined.** Two parts encoded with slightly different settings (same codec, size and frame rate) are joined, no longer kept apart.
+- **No more false cookie warnings.** Crave's load balancer cookies (a week) and Apple's `utsdc` (an hour) no longer
+  count as the date the login ends.
 
 ### Removed
 
@@ -932,6 +946,7 @@ New options are off until you turn them on, except Upgrades' automatic check (0 
 - **Every tool in the images** is pinned and checked.
 - **oauthlib 4.0.0**, for two advisories.
 
+[1.6.0]: https://github.com/OwnzZzZ/Unshacklarr/releases/tag/v1.6.0
 [1.5.0]: https://github.com/OwnzZzZ/Unshacklarr/releases/tag/v1.5.0
 [1.4.0]: https://github.com/OwnzZzZ/Unshacklarr/releases/tag/v1.4.0
 [1.3.2]: https://github.com/OwnzZzZ/Unshacklarr/releases/tag/v1.3.2

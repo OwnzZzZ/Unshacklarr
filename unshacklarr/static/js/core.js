@@ -646,6 +646,7 @@ async function openDrawer(s, tab, fromRoute = false) {
   $("#d-release").value = conf.release_time || "";
   $("#d-release-day").value = String(conf.release_day || 0);
   $("#d-release-gap").value = conf.release_gap || "";
+  $("#d-release-gap").placeholder = conf.broadcast?.gap || "";  // empty: its broadcast's (sync.release_slot)
   $("#d-release-gap-help").textContent = "Two episodes the same evening, published one after the other. Empty: same time."
     + (s.runtime ? ` Sonarr: ${s.runtime} min.` : "");
   $("#d-audio").value = conf.audio_accept || "";
@@ -653,9 +654,7 @@ async function openDrawer(s, tab, fromRoute = false) {
   bcMonth = null;  // its own schedule's month: from its first day's
   $("#d-bc-form").hidden = true;
   $("#d-bc").open = !!conf.broadcast;  // folded away unless the series has one
-  $("#d-since").textContent = conf.since
-    ? `New episodes airing from ${new Date(conf.since).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" })} are downloaded automatically. For older ones, tick them in Episodes.`
-    : "Once it has a service and you save, new episodes are downloaded automatically. For older ones, tick them in Episodes.";
+  $("#d-since").textContent = seriesSinceText(conf);
   fillAdv(conf, s.title);
   fillQualityImport(conf);
   $("#d-adv").open = Boolean(conf.file_name || Object.keys(conf.season_map || {}).length || conf.episode_offset || conf.season_offset
@@ -686,20 +685,32 @@ async function openDrawer(s, tab, fromRoute = false) {
 }
 
 /* Where the series stands, above its settings: downloaded from its service, missing its URL, failing, or not downloaded. */
+function seriesSinceText(conf) {
+  return conf.since
+    ? `New episodes airing from ${new Date(conf.since).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" })} are downloaded automatically. For older ones, tick them in Episodes.`
+    : "Once it has a service and you save, new episodes are downloaded automatically. For older ones, tick them in Episodes.";
+}
 function renderSeriesState() {
   const conf = current && S.config.series[current.tvdbId], box = $("#ds-state");
   if (!conf) return;
   renderSeriesLanguage();  // its service picked or changed since the page opened: said then too
   const sick = conf.service && S.health[current.tvdbId];
   const failed = sick && `Its last ${sick.failing} downloads from ${svcName(conf.service)} failed`;
+  // a Sonarr it downloads for that doesn't monitor it: its wanted list never holds the episodes, nothing goes automatically
+  const unwatched = [...(current.id && !conf.main_off && current.monitored === false ? [mainSonarr()] : []),
+    ...(S.sonarrsOf?.[current.tvdbId] || []).filter((o) => o.monitored === false && !conf.sonarrs?.[o.name]?.off).map((o) => o.name)];
   const [cls, text] = !conf.service ? ["", "Not downloading"]
     : sick ? ["down", failed]
     : !conf.title && !conf.programmes ? ["warn", `On ${svcName(conf.service)}: its series URL is missing`]
+    : unwatched.length ? ["warn", `Not monitored in ${unwatched.join(", ")}`]
     : conf.programmes ? ["ok", `Downloaded from ${svcName(conf.service)}, each episode its own programme`]
     : ["ok", `Downloaded from ${svcName(conf.service)}`];
   box.classList.remove("ok", "down", "warn");
   if (cls) box.classList.add(cls);
   $("#ds-state-text").textContent = text;
+  $("#d-since").textContent = cls === "warn" && unwatched.length
+    ? "Nothing downloads by itself: monitor it there."
+    : seriesSinceText(conf);
   // What failed, and where to mend it: the service's row in Settings › Services & Devices › Services
   const why = () => el("span", { textContent: sick.cause || "See the history in Activity for why." });
   const mend = () => el("button", { type: "button", className: "btn small", textContent: `Check ${svcName(conf.service)} in Settings › Services & Devices › Services`, onclick: () => openServiceRow(conf.service) });
