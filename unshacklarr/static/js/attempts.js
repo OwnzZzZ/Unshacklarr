@@ -76,6 +76,7 @@ async function retryRun(c, button) {
     await api("/api/download", { method: "POST", body: JSON.stringify({ episodeIds: [c.episodeId], retry: true, ...(c.batch ? { batch: c.batch } : {}), ...forSonarr([c]) }) });
     toast(`${c.series} ${c.sxxeyy}: downloading again`);
     picked_run = c.batch ? `job:${c.batch}` : null;  // a job's episode: the job stays in view
+    if (!c.batch) $("#con").classList.remove("open");  // a phone: back to the list, the new try on top (not the old one left in view)
     setTimeout(openActivity, 1500);
   } catch (e) { button.disabled = false; toast(e.message, true); }
 }

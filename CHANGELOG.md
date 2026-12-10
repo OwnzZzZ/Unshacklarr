@@ -24,6 +24,8 @@ Every change worth knowing, newest first. The format follows
 - **A job's options hold.** A Retry next to the job no longer drops them for its episodes still to come.
 - **The download's bar goes with it.** Waiting in downloads, Stats and Unshackle's log no longer keep the last
   download's bar at the bottom of Activity.
+- **Retry on a phone shows the new try.** Retry and Retry with… go back to the list, the new download on top,
+  instead of leaving the old failed attempt on screen until a reload.
 - **Video files refused: the right advice.** A 403 through the proxy now says to try `--no-proxy-download` or another
   proxy, instead of telling you to remove an option you never set.
 - **Try unlisted codecs comes first.** A step whose codec the service doesn't list (H.265 on Netflix over a remote

@@ -996,6 +996,7 @@ $("#jobopts-form").onsubmit = async (e) => {
       toast(cards.length > 1 ? `${cards.length} episodes downloading again, with these options` : `${c.series} ${c.sxxeyy}: downloading again, with these options`);
       if (jobOpts.job) { picked_run = `job:${jobOpts.job}`; return setTimeout(openActivity, 1500); }  // the job stays in view
       picked_run = null;
+      $("#con").classList.remove("open");  // a phone: back to the list, the new try on top
       return setTimeout(openActivity, 1500);
     }
     await api(`/api/jobs/${encodeURIComponent(jobOpts.job)}/options`, { method: "POST",
