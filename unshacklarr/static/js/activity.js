@@ -269,6 +269,8 @@ function renderJob(j) {
     retryable.length ? el("button", { className: "btn small primary", textContent: `Retry ${retryable.length} failed`,
       title: st.live ? "Downloads them again, before the episodes still to come" : "Downloads them again, in this job",
       onclick: (e) => retryJob(j, retryable, e.target) }) : "",
+    retryable.length && !(st.live && st.n.queued) ? el("button", { className: "btn small", textContent: "Retry with…",
+      title: "Retry the failed ones with other download options, for this job only", onclick: () => openRetryOptions(retryable, j.job) }) : "",
     !st.live ? el("button", { className: "btn small", textContent: "Delete the job", title: "Removes every episode of this job from the history",
       onclick: (e) => deleteJob(j, e.target) }) : ""].filter(Boolean);
   $("#cd-foot").replaceChildren(...acts.map((b) => { const copy = b.cloneNode(true); copy.onclick = b.onclick; return copy; }));
@@ -364,6 +366,7 @@ function renderJob(j) {
         go: (b) => pauseJob(j, !st.paused, b) } : null,
       st.live && st.n.queued ? { key: "opts", label: "Options of this job", icon: DOCK.opts, go: () => openJobOptions(j) } : null,
       retryable.length ? { key: "retry", label: `Retry ${retryable.length} failed`, icon: DOCK.retry, cls: "retry", go: (b) => retryJob(j, retryable, b) } : null,
+      retryable.length && !(st.live && st.n.queued) ? { key: "retryopts", label: "Retry with…", icon: DOCK.opts, go: () => openRetryOptions(retryable, j.job) } : null,
       st.live ? { key: "stop", label: "Stop the job", icon: DOCK.stop, cls: "stop", go: (b) => stopJob(j, b) } : null].filter(Boolean) });
 }
 /* A job over, in a few words: how long, how big. */
@@ -776,7 +779,7 @@ function runActs(c) {
     !live && (c.outcome === "kept" || c.outcome === "import") ? el("button", { className: "btn small primary", textContent: c.outcome === "kept" ? "Import anyway" : "Import", onclick: (e) => importKept(c, e.target) }) : "",
     !live && c.episodeId && !["downloaded", "kept", "import"].includes(c.outcome) ? el("button", { className: "btn small primary", textContent: "Retry", onclick: (e) => retryRun(c, e.target) }) : "",
     !live && c.episodeId && !["downloaded", "kept", "import"].includes(c.outcome) ? el("button", { className: "btn small", textContent: "Retry with…",
-      title: "Retry with other download options, this time only", onclick: () => openRetryOptions(c) }) : "",
+      title: "Retry with other download options, this time only", onclick: () => openRetryOptions([c]) }) : "",
     !live ? el("button", { className: "btn small", textContent: "Diagnostic", title: "A file to attach to a GitHub issue: versions, settings and this attempt's log, without passwords, keys or tokens",
       onclick: () => downloadDiagnostic(c) }) : "",
     !live ? el("button", { className: "btn small", textContent: "Delete", onclick: (e) => deleteRun(c, e.target) }) : "",
@@ -963,15 +966,16 @@ function showOptsDialog(specs, title, apply, help = "For the episodes still to c
   optionsEditor($("#jobopts-own"), specs, jobOpts.service_options, true);
   $("#jobopts-dialog").showModal();
 }
-/* A Retry with other options, this once: the series' options to start from, the series unchanged. */
-async function openRetryOptions(c) {
-  const conf = S.config.series?.[c.tvdbId] || {}, service = conf.service || c.service, per = S.config.service_defaults?.[service] || {};
+/* A Retry with other options, this once: the series' options to start from, the series unchanged. Several: a job's failed
+   ones, again in that job. */
+async function openRetryOptions(cards, job) {
+  const c = cards[0], conf = S.config.series?.[c.tvdbId] || {}, service = conf.service || c.service, per = S.config.service_defaults?.[service] || {};
   const base = { options: { ...S.config.defaults, ...per.options, ...conf.options }, service_options: { ...per.service_options, ...conf.service_options } };
   const shown = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== false && v !== ""));
   $("#jobopts-err").textContent = "";
-  jobOpts = { retry: c, service, base, options: shown(base.options), service_options: shown(base.service_options) };
-  showOptsDialog(await loadServiceOptions(service).catch(() => []), `Retry ${c.sxxeyy} with`, "Retry",
-    "For this download only. It starts from the series' options; the series itself does not change.");
+  jobOpts = { retry: cards, job, service, base, options: shown(base.options), service_options: shown(base.service_options) };
+  showOptsDialog(await loadServiceOptions(service).catch(() => []), cards.length > 1 ? `Retry ${cards.length} episodes with` : `Retry ${c.sxxeyy} with`, "Retry",
+    `For ${cards.length > 1 ? "these downloads" : "this download"} only. It starts from the series' options; the series itself does not change.`);
 }
 $("#jobopts-form").onsubmit = async (e) => {
   if (e.submitter?.value !== "apply" || !jobOpts) return;
@@ -985,11 +989,12 @@ $("#jobopts-form").onsubmit = async (e) => {
   };
   try {
     if (jobOpts.retry) {
-      const c = jobOpts.retry;
-      await api("/api/download", { method: "POST", body: JSON.stringify({ episodeIds: [c.episodeId], retry: true, ...(c.batch ? { batch: c.batch } : {}),
-        ...forSonarr([c]), service: jobOpts.service, options: changes("options"), service_options: changes("service_options") }) });
+      const cards = jobOpts.retry, c = cards[0], batch = jobOpts.job || c.batch;
+      await api("/api/download", { method: "POST", body: JSON.stringify({ episodeIds: cards.map((x) => x.episodeId), retry: true, ...(batch ? { batch } : {}),
+        ...forSonarr(cards), service: jobOpts.service, options: changes("options"), service_options: changes("service_options") }) });
       $("#jobopts-dialog").close();
-      toast(`${c.series} ${c.sxxeyy}: downloading again, with these options`);
+      toast(cards.length > 1 ? `${cards.length} episodes downloading again, with these options` : `${c.series} ${c.sxxeyy}: downloading again, with these options`);
+      if (jobOpts.job) { picked_run = `job:${jobOpts.job}`; return setTimeout(openActivity, 1500); }  // the job stays in view
       picked_run = null;
       return setTimeout(openActivity, 1500);
     }

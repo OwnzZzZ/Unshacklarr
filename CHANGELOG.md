@@ -8,6 +8,7 @@ Every change worth knowing, newest first. The format follows
 
 ### Added
 
+- **Retry a whole job with other options.** Retry with… at the top of a job takes its failed ones again, with the options picked once.
 - **One episode on the service, two in Sonarr.** Send both to the same number in Episodes on the service
   (S13E02=S13E01): it downloads once and Sonarr gets one file for both, named S13E01-E02.
 - **Instant updates.** One click in Settings › Sonarr adds Unshacklarr to Sonarr's connections: an episode it imports
