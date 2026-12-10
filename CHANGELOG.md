@@ -20,6 +20,7 @@ Every change worth knowing, newest first. The format follows
 
 ### Fixed
 
+- **A job's options hold.** A Retry next to the job no longer drops them for its episodes still to come.
 - **The download's bar goes with it.** Waiting in downloads, Stats and Unshackle's log no longer keep the last
   download's bar at the bottom of Activity.
 - **Video files refused: the right advice.** A 403 through the proxy now says to try `--no-proxy-download` or another

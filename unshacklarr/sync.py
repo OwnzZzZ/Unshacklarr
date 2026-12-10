@@ -3023,7 +3023,8 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
     if batch:
         number_job(batch, kind == "retry")  # its place for a download slot: the order it was picked in (#10), a retry first
         with jobs_lock:
-            running_jobs[batch] = job  # a job's episode started again once it closed takes its place here
+            if batch not in running_jobs or running_jobs[batch]["closed"]:  # a retry beside its job still going leaves it its place
+                running_jobs[batch] = job  # a job's episode started again once it closed takes its place here
             restoring.pop(batch, None)  # picked up again after a restart: it runs, its queue is its own now
     try:
         return run_episodes(config, settings, episodes, manual, replace, kind, batch, numbering)
@@ -3037,7 +3038,9 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
                 running_jobs.pop(batch)
                 paused_jobs.discard(batch)
                 job_options.pop(batch, None)
-        release_job(batch)  # the job is over: its download slot goes to the next pick in line (#10)
+            going = batch in running_jobs  # a retry ended beside its job: the job keeps its slot
+        if not going:
+            release_job(batch)  # the job is over: its download slot goes to the next pick in line (#10)
 
 
 def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, replace: bool, kind: str, batch: str | None = None,

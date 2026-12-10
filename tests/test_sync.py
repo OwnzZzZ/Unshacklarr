@@ -725,6 +725,28 @@ def test_a_job_can_lose_a_queued_episode_or_stop(tmp_path, monkeypatch):
     assert [(c["outcome"], c["batch"], "waiting" in c, bool(c["ended"])) for c in kept] == [("cancelled", "b", False, True)]  # still in its job
 
 
+def test_a_retry_started_beside_its_job_leaves_the_job_and_its_options(tmp_path, monkeypatch):
+    sync = load(tmp_path, monkeypatch)
+    proxies = []
+
+    def download(payload, run=None):
+        sx = payload["wanted"][0]
+        proxies.append((sx, payload["proxy"]))
+        if sx == "S02E05":  # options set for the job, then a Retry that can't join it (it doesn't replace) runs beside it
+            sync.job_options["B"] = {"options": {"--proxy": "us"}, "service_options": {}}
+            sync.sync(sync.read_file(), {}, [episode(111, 1, 1)], manual=True, kind="retry", batch="B")
+            assert sync.running_jobs["B"]["replace"] and sync.job_options["B"]  # still the job's, options kept
+        raise sync.UnshackleError("no such title")
+
+    monkeypatch.setattr(sync, "run_job_retrying", download)
+    monkeypatch.setattr(sync, "download_request", lambda show, config, sx, out: {"service": "RTLP", "title_id": "t", "wanted": [sx],
+                                                                                  "output_dir": str(out), "proxy": show.get("options", {}).get("--proxy")})
+    monkeypatch.setattr(sync, "notify", lambda *a, **k: None)
+    sync.sync(sync.read_file(), {}, [episode(111, 2, n) for n in (5, 6)], manual=True, replace=True, kind="manual", batch="B")
+    assert proxies == [("S02E05", None), ("S01E01", "us"), ("S02E06", "us")]
+    assert not sync.running_jobs and not sync.job_options
+
+
 def test_a_cancelled_episode_queued_again_keeps_its_place_or_goes_last(tmp_path, monkeypatch):
     sync = load(tmp_path, monkeypatch)
     started = []
