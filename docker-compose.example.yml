@@ -25,6 +25,7 @@ services:
       context: https://github.com/OwnzZzZ/Unshacklarr.git#main:docker
       dockerfile: unshackle.Dockerfile
     image: unshackle-serve:latest
+    pull_policy: build   # built here, never pulled: a pull (or a Docker UI's) skips it instead of failing
     container_name: unshackle
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"   # the owner Sonarr expects on downloaded files
