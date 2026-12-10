@@ -8,6 +8,8 @@ Every change worth knowing, newest first. The format follows
 
 ### Added
 
+- **One episode on the service, two in Sonarr.** Send both to the same number in Episodes on the service
+  (S13E02=S13E01): it downloads once and Sonarr gets one file for both, named S13E01-E02.
 - **Instant updates.** One click in Settings › Sonarr adds Unshacklarr to Sonarr's connections: an episode it imports
   from elsewhere leaves the queue, and a deleted file or an added series is looked at within a minute, not at the next sync.
 - **An error's ref opens Unshackle's log.** Unshackle 7 tags its errors with a ref: in Activity, it opens Unshackle's

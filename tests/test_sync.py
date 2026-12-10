@@ -175,6 +175,34 @@ def test_downloads_mapped_episodes_and_imports_them_by_id(tmp_path, monkeypatch)
 
 
 @responses.activate
+def test_two_sonarr_episodes_in_one_service_episode_share_one_file(tmp_path, monkeypatch):
+    """Paw Patrol S13 on Canal+: its S13E01 is Sonarr's S13E01 and S13E02, its S13E02 Sonarr's S13E03 and S13E04."""
+    sync = load(tmp_path, monkeypatch)
+    (tmp_path / "config.yaml").write_text(f"series:\n  272472: {{service: MLT, title: https://canal/paw, since: '{SINCE}', "
+                                          "episode_map: {S13E02: S13E01, S13E03: S13E02, S13E04: S13E02}}\n")
+    records = [episode(272472, 13, n, title="Paw Patrol") for n in (1, 2, 3, 4)]
+    responses.get(f"{SONARR}/api/v3/calendar", json=records)
+    responses.get(f"{SONARR}/api/v3/episode", json=records)  # the series' episodes, to find who shares a number
+    sonarr_imports()
+    sonarr_sees_folder()
+
+    def dl(out, wanted):
+        out.mkdir()
+        (out / f"Paw.Patrol.{wanted}.Galinetta.FRENCH-GROUP.mkv").touch()
+
+    calls = []
+    use_tools(monkeypatch, sync, fake_tools(calls, dl, {}))
+    monkeypatch.setattr(sync, "better_than_library", lambda *_: (True, ""))  # the fake Sonarr gives every episode a file at the first import
+
+    assert sync.main() == 0
+    assert wanted(calls) == ["S13E01", "S13E02"]  # once each, not once per Sonarr episode
+    imports = list(dict.fromkeys((tuple(c["files"][0]["episodeIds"]), Path(c["files"][0]["path"]).name) for c in commands()))
+    assert [ids for ids, _ in imports] == [(1301, 1302), (1303, 1304)]  # one file for both episodes
+    assert [name for _, name in imports] == [
+        "Paw.Patrol.S13E01-E02.Galinetta.FRENCH-GROUP.mkv", "Paw.Patrol.S13E03-E04.Galinetta.FRENCH-GROUP.mkv"]
+
+
+@responses.activate
 def test_maps_the_season_joins_parts_and_renames_after_sonarr(tmp_path, monkeypatch):
     sync = load(tmp_path, monkeypatch)
     (tmp_path / "config.yaml").write_text(f"series:\n  222: {{service: MLT, title: https://mlt/koh, since: '{SINCE}', season_map: {{34: 29}}}}\n")
@@ -203,6 +231,35 @@ def test_maps_the_season_joins_parts_and_renames_after_sonarr(tmp_path, monkeypa
     assert list(folder.iterdir()) == [final]
     assert calls[-1] == ["mkvpropedit", "-q", str(final), "--edit", "info", "--set", "title=Koh-Lanta S34E05"]
     assert commands()[0]["files"][0]["episodeIds"] == [3405]
+
+
+@responses.activate
+def test_only_episodes_sent_to_the_same_number_go_together(tmp_path, monkeypatch):
+    sync = load(tmp_path, monkeypatch)
+    responses.get(f"{SONARR}/api/v3/episode", json=[episode(1, 13, n) for n in (1, 2, 3)])
+    show = {"episode_map": {"S13E02": "S13E01", "S34E06": "S29E05.2"}}
+    ids = lambda s, n: [e["id"] for e in sync.same_service_episode(show, episode(1, s, n))]
+    assert ids(13, 1) == ids(13, 2) == [1301, 1302]  # E01 by its own number, E02 by the table
+    assert ids(13, 3) == [1303]
+    assert ids(34, 6) == [3406]  # a part is not the whole episode
+    assert len(responses.calls) == 2  # Sonarr asked only when two share a number
+    responses.replace(responses.GET, f"{SONARR}/api/v3/episode", json=[episode(1, 13, n) for n in (6, 9, 10)])
+    show = {"episode_map": {"S13E09": "S13E06", "S13E10": "S13E06"}}  # a download's own numbering, Paw Patrol on Canal+
+    assert ids(13, 9) == [1309, 1310]  # Sonarr's E06, the service's E06 by its number alone, is not one of them
+
+
+@responses.activate
+def test_an_import_by_hand_of_one_file_for_two_episodes_gives_it_to_both(tmp_path, monkeypatch):
+    sync = load(tmp_path, monkeypatch)
+    out = tmp_path / "unshackle-272472-S13E01"
+    out.mkdir()
+    (out / "Paw.Patrol.S13E01-E02.Galinetta.FRENCH-GROUP.mkv").touch()
+    responses.get(f"{SONARR}/api/v3/series", json=[{"id": 7, "title": "Paw Patrol", "tvdbId": 272472}])
+    responses.get(f"{SONARR}/api/v3/episode", json=[{**episode(272472, 13, n), "series": None} for n in (1, 2, 3)])
+    sonarr_imports()
+    sonarr_sees_folder()
+    sync.import_into_sonarr(out, "", 272472, 13, 1)
+    assert commands()[0]["files"][0]["episodeIds"] == [1301, 1302]
 
 
 def test_service_episode_numbering(tmp_path, monkeypatch):

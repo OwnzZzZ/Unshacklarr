@@ -831,8 +831,13 @@ function renderPreview() {
   const svc = svcName(S.config.series[current.tvdbId]?.service), name = conf.file_name || current.title;
   const eps = Object.values(epSeasons).flat().filter((e) => picked.has(e.id))
     .sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
+  // Two of Sonarr's on one of the service's (Paw Patrol on Canal+): one file for both, S13E09-E10
+  const sharing = {};
+  eps.forEach((e) => { const t = serviceEpisode(conf, e.seasonNumber, e.episodeNumber); if (t && !t.includes(".")) (sharing[`${e.seasonNumber}:${t}`] ||= []).push(e); });
   const rows = eps.map((e) => {
     const sx = `S${pad2(e.seasonNumber)}E${pad2(e.episodeNumber)}`, theirs = serviceEpisode(conf, e.seasonNumber, e.episodeNumber);
+    const together = sharing[`${e.seasonNumber}:${theirs}`] || [e];
+    const fileSx = together.length > 1 ? `S${pad2(e.seasonNumber)}` + together.map((o, i) => `${i ? "-" : ""}E${pad2(o.episodeNumber)}`).join("") : sx;
     const [plain, part] = (theirs || "").split(".");
     const same = epTitles?.filter((t) => t.key === plain) || [];
     const found = !epTitles ? null : same.filter((t) => !part || String(t.part) === part);
@@ -848,11 +853,12 @@ function renderPreview() {
       ? [`${parts} parts on ${svc} and joining is off: it stops there, unless each part is mapped (${sx}=${plain}.1)`, "bad"]
       : [`${parts} parts on ${svc}: joined into one file`, ""]);
     if (conf.parts) notes.push([`Waits for ${conf.parts} parts before importing`, ""]);
+    if (together.length > 1) notes.push([`One file with ${together.filter((o) => o !== e).map((o) => `E${pad2(o.episodeNumber)}`).join(", ")}`, ""]);
     const named = e.title && e.title !== "TBA" ? e.title : "";
     return el("li", {}, el("div", { className: "ours" }, el("b", { textContent: sx }), ...(named ? [el("small", { textContent: named, title: named })] : [])),
       el("span", { className: "arrow", textContent: "→" }), ask,
       el("div", { className: "side" }, el("small", { className: "file", title: "The file it becomes",
-        textContent: `${dotted(name)}.${sx}${!dropName && epName ? `.${dotted(epName)}` : ""}….mkv` }),
+        textContent: `${dotted(name)}.${fileSx}${!dropName && epName ? `.${dotted(epName)}` : ""}….mkv` }),
         ...notes.map(([text, cls]) => el("small", { className: cls, textContent: text }))));
   });
   $("#oneoff-preview").replaceChildren(...(rows.length ? [el("li", { className: "head" }, el("span", { textContent: "In Sonarr" }), el("span", { textContent: `On ${svc}` }))] : []), ...rows);

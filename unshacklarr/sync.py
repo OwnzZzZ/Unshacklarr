@@ -1889,6 +1889,42 @@ def service_episode(show: dict, season: int, number: int) -> str | None:
     return f"S{season:02}E{number:02}" if number >= 1 else None  # E00 would be a special, or nothing
 
 
+def same_service_episode(show: dict, ep: dict) -> list[dict]:
+    """Sonarr's episodes the service has as one, in order (Paw Patrol's S13E01 and S13E02, one episode on Canal+):
+    the Numbering sends more than one to the same number. Just `ep` when none other shares its number."""
+    season = ep["seasonNumber"]
+    own = f"S{season:02}E{ep['episodeNumber']:02}"
+    mine = service_episode(show, season, ep["episodeNumber"])
+    if show.get("programmes") or not mine or "." in mine:  # a part (.2) is not the whole episode
+        return [ep]
+    episode_map = show.get("episode_map") or {}
+    sharing = {own} | {k for k, v in episode_map.items() if v == mine and k.startswith(f"S{season:02}E")}  # one season: S13E01-E02
+    # ...and the episode of its season the numbering alone sends there, next to them (Sonarr's S13E01 is the service's
+    # S13E01, beside S13E02=S13E01); one further away was never set: S13E09=S13E06 and S13E10=S13E06 leave Sonarr's E06 out
+    number = int(mine.split("E")[1]) - int(show.get("episode_offset") or 0)
+    natural = f"S{season:02}E{number:02}"
+    beside = {f"S{season:02}E{int(k.split('E')[1]) + d:02}" for k in sharing for d in (-1, 1)}
+    if number >= 1 and natural in beside and natural not in episode_map \
+            and service_episode({k: v for k, v in show.items() if k != "episode_map"}, season, number) == mine:
+        sharing.add(natural)
+    if len(sharing) < 2:
+        return [ep]
+    try:
+        every = sonarr_get("episode", seriesId=ep["seriesId"])
+    except requests.RequestException as e:  # ponytail: Sonarr out of reach then, the episode downloads alone as before
+        print(f"{own}: Sonarr's episodes unread ({type(e).__name__}), downloaded alone", flush=True)
+        return [ep]
+    together = sorted((e for e in every if f"S{e['seasonNumber']:02}E{e['episodeNumber']:02}" in sharing),
+                      key=lambda e: (e["seasonNumber"], e["episodeNumber"]))
+    return together if len(together) > 1 else [ep]
+
+
+def multi_sxxeyy(together: list[dict]) -> str:
+    """Sonarr's own name for one file that is several episodes: S13E01-E02."""
+    first = together[0]
+    return f"S{first['seasonNumber']:02}E{first['episodeNumber']:02}" + "".join(f"-E{e['episodeNumber']:02}" for e in together[1:])
+
+
 def parts_in(out: Path) -> int:
     """How many parts of the episode landed: its Part.N files, or 1 for a whole file."""
     return len({int(m.group(1)) for f in out.rglob("*.mkv") if (m := PART.search(f.name))}) or 1
@@ -2597,7 +2633,7 @@ def import_episode(ep: dict, out: Path, replace: bool = False) -> None:
         {
             "path": c["path"],
             "seriesId": ep["seriesId"],
-            "episodeIds": [ep["id"]],
+            "episodeIds": ep.get("together") or [ep["id"]],  # one file, several episodes: Sonarr names it S13E01-E02
             "quality": c["quality"],
             "languages": c["languages"],
             "releaseGroup": c.get("releaseGroup"),
@@ -2789,10 +2825,15 @@ def import_into_sonarr(out: Path, inst: str, tvdb: int, season: int, number: int
     series = sonarr_get("series", tvdbId=tvdb)
     if not series:
         raise RuntimeError(f"Sonarr has no series with TVDB id {tvdb}")
-    ep = next((e for e in sonarr_get("episode", seriesId=series[0]["id"]) if e["seasonNumber"] == season and e["episodeNumber"] == number), None)
+    every = sonarr_get("episode", seriesId=series[0]["id"])
+    ep = next((e for e in every if e["seasonNumber"] == season and e["episodeNumber"] == number), None)
     if not ep:
         raise RuntimeError(f"Sonarr has no S{season:02}E{number:02} for this series")
     ep["series"] = series[0]
+    # One file for several episodes (S13E01-E02): Sonarr gets it for each of them
+    if m := next((m for f in videos_in(out) if (m := re.search(rf"S{season:02}E{number:02}((?:-E\d+)+)", f.name))), None):
+        numbers = {number} | {int(n) for n in re.findall(r"\d+", m.group(1))}
+        ep["together"] = [e["id"] for e in sorted(every, key=lambda e: e["episodeNumber"]) if e["seasonNumber"] == season and e["episodeNumber"] in numbers]
     import_episode(ep, out, replace=True)
     for card in sorted(RUNS_DIR.glob(f"*-{tvdb}-S{season:02}E{number:02}.json"), reverse=True):
         c = json.loads(card.read_text())
@@ -3071,7 +3112,8 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
             run.say(f"{label}: no {lacking} audio yet. The service is checked once a day, and the episode is downloaded again when it comes")
         run.say(f"{label}: downloaded and imported by Sonarr")
         run.step("done")
-        imported_at[(instance() or {}).get("name", ""), ep["id"]] = time.monotonic()
+        for episode_id in ep.get("together") or [ep["id"]]:
+            imported_at[(instance() or {}).get("name", ""), episode_id] = time.monotonic()
         run.finish("downloaded", "", "Imported by Sonarr")
         after_download(ep, show, run, [], True)
         finale = FINALES.get(str(ep.get("finaleType") or ""), "")  # the end of a season or of the series: said
@@ -3126,6 +3168,16 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
             label = f"{ep['series']['title']} {sxxeyy}" + (f" ({instance()['name']})" if instance() else "")
             if not service_sxxeyy:
                 continue  # the episode offset puts it before the service's first episode
+            together = same_service_episode(show, ep)
+            if len(together) > 1:  # one file for all: the first of them in this job downloads it, Sonarr gets it for each
+                in_job = {e["id"] for e in episodes}
+                lead = next((e for e in together if e["id"] in in_job), ep)
+                if lead["id"] != ep["id"]:
+                    print(f"{label}: one episode with S{lead['seasonNumber']:02}E{lead['episodeNumber']:02} on {show['service']}, downloaded with it")
+                    continue
+                sxxeyy = multi_sxxeyy(together)
+                label = f"{ep['series']['title']} {sxxeyy}" + (f" ({instance()['name']})" if instance() else "")
+                ep = {**ep, "together": [e["id"] for e in together]}
             out = episode_folder(ep)
             if out.exists() and videos_in(out):  # an empty folder (its file gone, or none made) blocks nothing (#10)
                 print(f"{label}: already in the downloads folder ({out.name}), waiting for Sonarr to import it")
@@ -3231,7 +3283,8 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
                   try:
                     # Its number on the service may hold another episode (a same-named series elsewhere, seasons
                     # numbered apart): its title says so before anything is downloaded
-                    if numbering is None and not show.get("programmes") and int(show.get("parts") or 0) <= 1 and sxxeyy not in (show.get("episode_map") or {}) \
+                    if numbering is None and not show.get("programmes") and int(show.get("parts") or 0) <= 1 and len(together) == 1 \
+                            and sxxeyy not in (show.get("episode_map") or {}) \
                             and (wrong := wrong_number(show, ep, service_sxxeyy, run)) is not None:
                         if not wrong:
                             why = f"{service_sxxeyy} on {show['service']} is another episode, by its title"
@@ -3252,7 +3305,7 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
                     ask(service_sxxeyy)
                     error = cause = None
                     # Nothing under its number: the service may have it under another, found by its title
-                    if not videos_in(out) and int(show.get("parts") or 0) <= 1 and (found := by_title(show, ep, service_sxxeyy, run)):
+                    if not videos_in(out) and int(show.get("parts") or 0) <= 1 and len(together) == 1 and (found := by_title(show, ep, service_sxxeyy, run)):
                         other = found["service"]
                         how = "its absolute number" if found.get("match") == "absolute" else "its title"
                         run.say(f"{label}: not on {show['service']} as {service_sxxeyy}, found by {how} as {other}")
