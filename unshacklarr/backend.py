@@ -57,6 +57,9 @@ main(["serve", "--api-only", "-h", "127.0.0.1", "-p", port])
 TERMINAL = {"completed", "failed", "cancelled"}
 
 
+LISTINGS = ("/api/search", "/api/list-titles", "/api/list-tracks")  # asked of the service itself: they can be slow
+
+
 class UnshackleError(Exception):
     """unshackle cannot be reached or refused a request; the message says why."""
     retry_after = 0  # serve's own limit on requests reached (Unshackle 6): seconds before it answers again
@@ -275,12 +278,15 @@ class Unshackle:
         return self.local.endpoint(str(self.settings.get("unshackle_command") or ""))
 
     def call(self, method: str, path: str, secret: str | None = None, **kwargs):
-        if path in ("/api/search", "/api/list-titles", "/api/list-tracks") and isinstance(kwargs.get("json"), dict):
+        if path in LISTINGS and isinstance(kwargs.get("json"), dict):
             kwargs["json"] = self.relayed(kwargs["json"])
         url, key = self.endpoint()
+        wait = 180 if path in LISTINGS else 60  # a listing walks the whole series: Disney+'s Simpsons, 38 seasons, passed 60 s
         try:
-            r = requests.request(method, f"{url}{path}", headers={"X-Secret-Key": secret or key}, timeout=(5, 60), **kwargs)  # a server down: 5 s, not 60
+            r = requests.request(method, f"{url}{path}", headers={"X-Secret-Key": secret or key}, timeout=(5, wait), **kwargs)  # a server down: 5 s, not 60
         except requests.RequestException as e:
+            if path in LISTINGS and isinstance(e, requests.ReadTimeout):  # up, only slow: its service takes long to list
+                raise UnshackleError(f"unshackle serve timed out after {wait} s listing on the service") from e
             raise UnshackleError(no_credentials(f"unshackle serve is unreachable at {url}: {e}")) from e
         if r.status_code == 401:
             try:

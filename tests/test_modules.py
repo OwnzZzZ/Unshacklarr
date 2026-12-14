@@ -412,3 +412,22 @@ def test_serves_passing_errors_say_their_code_and_a_restart_waits_for_its_downlo
     with pytest.raises(UnshackleError, match="still downloading"):
         backend.restart("dash-key")
     assert responses.calls[-1].request.method == "DELETE"  # the drain called off: it takes new work again
+
+
+def test_a_slow_listing_is_waited_for_longer_and_not_called_unreachable(tmp_path, monkeypatch):
+    import requests
+    from unshacklarr import backend as module
+    backend = Unshackle(tmp_path)
+    monkeypatch.setattr(backend, "endpoint", lambda: ("http://unshackle:8786", "k"))
+    waited = {}
+
+    def slow(method, url, timeout, **kwargs):
+        waited[url.rsplit("/api/", 1)[1]] = timeout
+        raise requests.ReadTimeout("Read timed out.")
+
+    monkeypatch.setattr(module.requests, "request", slow)
+    with pytest.raises(UnshackleError, match="timed out after 180 s listing"):
+        backend.call("POST", "/api/list-tracks", json={})
+    with pytest.raises(UnshackleError, match="unreachable"):  # a job's poll keeps its words: serve may be stuck (#10)
+        backend.call("GET", "/api/download/jobs/1")
+    assert waited == {"list-tracks": (5, 180), "download/jobs/1": (5, 60)}

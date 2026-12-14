@@ -966,7 +966,7 @@ def test_video_files_refused_are_not_called_expired_cookies(tmp_path, monkeypatc
     monkeypatch.setattr(sync, "run_job", refused)
     assert sync.main() == 1
     [message] = discord_messages()
-    assert "refused the video files through the proxy" in message and "Try --no-proxy-download" in message and "Cookies" not in message
+    assert "refused the licence or the video files" in message and "CDM" in message and "try --no-proxy-download" in message and "Cookies" not in message
 
 def test_a_download_without_the_first_language_asked_for_is_not_imported(tmp_path, monkeypatch):
     sync = load(tmp_path, monkeypatch)

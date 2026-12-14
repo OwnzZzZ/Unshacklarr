@@ -22,6 +22,9 @@ Every change worth knowing, newest first. The format follows
 ### Fixed
 
 - **A job's options hold.** A Retry next to the job no longer drops them for its episodes still to come.
+- **A 403 points to the CDM too.** A refused licence was told as video files refused through the proxy.
+- **A slow listing is not "unreachable".** Unshackle gets 3 min to list a long series' tracks, and a delay is told as such.
+- **A Retry keeps its proxy.** A download sent with its own proxy (the API's "proxy") goes through it again when retried.
 - **The download's bar goes with it.** Waiting in downloads, Stats and Unshackle's log no longer keep the last
   download's bar at the bottom of Activity.
 - **Retry on a phone shows the new try.** Retry and Retry with… go back to the list, the new download on top,

@@ -3951,6 +3951,22 @@ def retried_replace(ids: list[int], batch: str) -> bool:
     return False
 
 
+def retried_proxy(ids: list[int], batch: str) -> str:
+    """The proxy the attempts a retry repeats were given for themselves (the API's "proxy"): the retry goes through
+    it again, not the series' own (a catalogue only another country has). The first found stands for them all."""
+    if not sonarr_sync.RUNS_DIR.exists():
+        return ""
+    seen = set()
+    for card in cards_on_disk():  # newest first: each episode's last attempt decides
+        episode = card.get("episodeId")
+        if episode not in ids or episode in seen or (batch and card.get("batch") != batch):
+            continue
+        seen.add(episode)
+        if isinstance(card.get("proxy_override"), str) and card["proxy_override"]:
+            return card["proxy_override"]
+    return ""
+
+
 def cdm_refusal(ids: list[int]) -> str:
     """Why these episodes can't be downloaded: a service among theirs has no CDM at all. Sonarr is asked
     which series they belong to only when a series' service lacks one."""
@@ -3987,6 +4003,7 @@ async def download(request):
         if numbering is None:
             numbering = await asyncio.to_thread(retried_numbering, ids, batch)
         replace = replace or await asyncio.to_thread(retried_replace, ids, batch)
+    proxy = await asyncio.to_thread(retried_proxy, ids, batch) if body.get("retry") is True else ""
     extra = None
     if isinstance(body.get("options"), dict) or isinstance(body.get("service_options"), dict):  # Retry with options: this download's own
         known = await asyncio.to_thread(known_services)
@@ -4005,7 +4022,7 @@ async def download(request):
         ids = left
     room_for_one_more()
     run_sync(ids, replace=replace, kind="retry" if body.get("retry") is True else "manual", numbering=numbering, batch=batch or None,
-             sonarr=inst["name"] if inst else "", extra=extra)
+             sonarr=inst["name"] if inst else "", extra=extra, **({"proxy": proxy} if proxy else {}))
     return web.json_response({"running": True})
 
 

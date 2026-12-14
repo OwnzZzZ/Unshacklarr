@@ -3027,7 +3027,7 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
                 running_jobs[batch] = job  # a job's episode started again once it closed takes its place here
             restoring.pop(batch, None)  # picked up again after a restart: it runs, its queue is its own now
     try:
-        return run_episodes(config, settings, episodes, manual, replace, kind, batch, numbering)
+        return run_episodes(config, settings, episodes, manual, replace, kind, batch, numbering, proxy)
     finally:
         with jobs_lock:
             for episode_id in job["stubs"]:
@@ -3044,7 +3044,7 @@ def sync(config: dict, settings: dict, episodes, manual: bool = False, replace: 
 
 
 def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, replace: bool, kind: str, batch: str | None = None,
-                 numbering: dict | None = None) -> int:
+                 numbering: dict | None = None, proxy: str = "") -> int:
     series = config.get("series") or {}
     failures, started = 0, time.monotonic()
 
@@ -3219,7 +3219,9 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
                     run.card["numbering"] = numbering
                 if replace:  # Replace anyway: a retry, or the episode queued again, replaces too
                     run.card["replace"] = True
-                if numbering is not None or replace:
+                if proxy:  # this download's own proxy: a retry goes through it again
+                    run.card["proxy_override"] = proxy
+                if numbering is not None or replace or proxy:
                     run.save()
                 if show.get("programmes"):  # each episode its own programme: found by its title, or its pasted URL (#17)
                     try:
@@ -3408,11 +3410,11 @@ def run_episodes(config: dict, settings: dict, episodes: list, manual: bool, rep
                         with counted:
                             failures += 1
                         run.say(f"\r\n\x1b[31m{label}: Unshackle FAILED\x1b[0m\n{error}".replace("\n", "\r\n"))
-                        if FILES_REFUSED.search(cause):
+                        if FILES_REFUSED.search(cause):  # serve's 403 doesn't say which request: the licence (a CDM the service refuses) or the files
                             if stacked(show, config)[0].get("--no-proxy-download"):
-                                hint = f"{show['service']} refused the video files: they must come from its country. Remove --no-proxy-download, or set --proxy-download."
-                            else:  # through the proxy: the CDN refuses that exit (ILCP via ProxyVPN), straight often passes
-                                hint = f"{show['service']} refused the video files through the proxy. Try --no-proxy-download, or another --proxy."
+                                hint = f"{show['service']} refused the licence or the video files. Check its CDM in unshackle.yaml, or remove --no-proxy-download."
+                            else:  # the CDN may refuse the proxy's exit (ILCP via ProxyVPN), straight often passes
+                                hint = f"{show['service']} refused the licence or the video files. Check its CDM in unshackle.yaml, or try --no-proxy-download or another --proxy."
                             tell_failure(run, cause, lambda: notify_series(show, settings, "error", f"Failed: {label}", f"{hint}\n{cause[:1200]}", batch=batch, details=episode_details(ep, show)))
                             run.finish("failed", cause, hint)
                         elif LOGIN.search(cause):

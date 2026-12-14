@@ -2978,3 +2978,13 @@ def test_connecting_sonarr_adds_the_webhook_with_its_token(tmp_path, monkeypatch
     responses.post("http://sonarr4k:8989/api/v3/notification", status=400, json=[{"errorMessage": "Unable to send test message"}])
     with pytest.raises(ValueError, match="Unable to send test message"):
         web.connect_sonarr("4K", "http://unshacklarr:8788")
+
+
+def test_a_retry_goes_through_the_proxy_its_download_was_given(monkeypatch):
+    # Sent by the API with "proxy": proxyvpn:au (a season only Australia has), failed: Retry asks Australia again
+    from unshacklarr import web
+    cards = [{"episodeId": 7, "proxy_override": "proxyvpn:au"}, {"episodeId": 8}, {"episodeId": 7, "proxy_override": "nordvpn:fr"}]
+    monkeypatch.setattr(web, "cards_on_disk", lambda: cards)
+    monkeypatch.setattr(web.sonarr_sync.RUNS_DIR.__class__, "exists", lambda self: True)
+    assert web.retried_proxy([7], "") == "proxyvpn:au"  # its last attempt's, not an older one's
+    assert web.retried_proxy([8], "") == ""  # the series' own: nothing to repeat

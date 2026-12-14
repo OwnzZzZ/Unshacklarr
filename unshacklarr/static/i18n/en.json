@@ -3776,7 +3776,10 @@
   "s['endpoint'].split('/')[2]",
   "said"
  ],
- "{0} refused the video files: they must come from its country. Remove --no-proxy-download, or set --proxy-download.": [
+ "{0} refused the licence or the video files. Check its CDM in unshackle.yaml, or remove --no-proxy-download.": [
+  "show['service']"
+ ],
+ "{0} refused the licence or the video files. Check its CDM in unshackle.yaml, or try --no-proxy-download or another --proxy.": [
   "show['service']"
  ],
  "{0} remote": [
