@@ -2988,3 +2988,24 @@ def test_a_retry_goes_through_the_proxy_its_download_was_given(monkeypatch):
     monkeypatch.setattr(web.sonarr_sync.RUNS_DIR.__class__, "exists", lambda self: True)
     assert web.retried_proxy([7], "") == "proxyvpn:au"  # its last attempt's, not an older one's
     assert web.retried_proxy([8], "") == ""  # the series' own: nothing to repeat
+
+
+def test_a_season_out_at_once_is_one_job_per_series(tmp_path, monkeypatch):
+    # 14 episodes of one series out at 08:00 at once: one job for them, not 14 (each its own card and notification)
+    import importlib
+    monkeypatch.setenv("UNSHACKLARR_DATA", str(tmp_path))
+    import unshacklarr.sync
+    import unshacklarr.web
+    importlib.reload(unshacklarr.sync)
+    web = importlib.reload(unshacklarr.web)
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 12, 18, 8, 1, tzinfo=timezone.utc)
+    timed = {"service": "X", "title": "t", "release_time": "08:00"}
+    monkeypatch.setattr(web, "read_config", lambda: {"series": {7: timed, 8: dict(timed)}})
+    monkeypatch.setattr(web, "calendar_episodes", lambda config, start, end: [
+        {"id": i, "series": {"tvdbId": tvdb, "title": "S"}, "seasonNumber": 1, "episodeNumber": i, "hasFile": False}
+        for tvdb, i in ((7, 1), (8, 20), (7, 2), (7, 3))])
+    monkeypatch.setattr(web.sonarr_sync, "release_slot", lambda show, ep: now - timedelta(minutes=1))
+    monkeypatch.setattr(web.sonarr_sync, "episode_folder", lambda ep: tmp_path / "none")
+    assert web.due_by_series(now) == [[1, 2, 3], [20]]
+    assert web.due_releases(now) == [1, 2, 3, 20]

@@ -1560,18 +1560,23 @@ def calendar_episodes(config: dict, start: datetime, end: datetime) -> list[dict
 def due_releases(now: datetime, inst: dict | None = None) -> list[int]:
     """Episodes whose release time has just come and which Sonarr still lacks; in another Sonarr (inst), those of the
     series it has, with its ids: its copy comes at the release time too, not at the next sync (#10, by mj23au)."""
+    return [i for ids in due_by_series(now, inst) for i in ids]
+
+
+def due_by_series(now: datetime, inst: dict | None = None) -> list[list[int]]:
+    """due_releases, a list per series: a season out at once is one job, not one per episode."""
     if sonarr_sync.unset_ladder(inst):
         return []  # no ladder chosen for it: nothing downloads for it
     with sonarr_sync.on_instance(inst):
         return due_in(now, inst)
 
 
-def due_in(now: datetime, inst: dict | None) -> list[int]:
+def due_in(now: datetime, inst: dict | None) -> list[list[int]]:
     config = read_config()
     timed = [s for s in config["series"].values() if sonarr_sync.release_time(s)]
     if not timed:
         return []  # no series has a release time: no need to ask Sonarr every 30 s
-    due = []
+    due: dict[int, list[int]] = {}
     for ep in calendar_episodes(config, now - timedelta(days=2), now + timedelta(days=1)):
         show = config["series"].get(ep["series"]["tvdbId"])
         if show and inst and sonarr_sync.off_in(inst, show):
@@ -1579,8 +1584,8 @@ def due_in(now: datetime, inst: dict | None) -> list[int]:
         slot = show and show.get("service") and sonarr_sync.release_time(show) and sonarr_sync.release_slot(show, ep)  # no time: no burst
         burst_for = timedelta(minutes=float(sonarr_sync.SETTINGS["burst_minutes"]))
         if slot and slot <= now < slot + burst_for and not ep["hasFile"] and not sonarr_sync.episode_folder(ep).exists():
-            due.append(ep["id"])
-    return due
+            due.setdefault(ep["series"]["tvdbId"], []).append(ep["id"])
+    return list(due.values())
 
 
 def burst_failed(episode_id: int, instance: str = "") -> bool:
@@ -1758,16 +1763,17 @@ async def watch_releases():
                 if inst and health.get("sonarrs", {}).get(name, {}).get("ok") is False:
                     continue  # down: the next sync gets its copy
                 try:
-                    due = await asyncio.to_thread(due_releases, now, inst)
+                    due = await asyncio.to_thread(due_by_series, now, inst)
                 except requests.RequestException as e:  # one Sonarr down for a moment: the others go on
                     print(f"Release watch{f' ({name})' if name else ''}: {no_credentials(e)}", flush=True)
                     continue
-                for episode_id in due:
-                    run = burst_runs.get((name, episode_id))
-                    if (run is None or not run.is_alive()) and not await asyncio.to_thread(burst_failed, episode_id, name):  # the previous try is over
-                        if sonarr_sync.SETTINGS.get("download_window_bursts") and not sonarr_sync.in_download_window():
-                            continue  # chosen in Automation: the release-time tries keep to the window too
-                        burst_runs[(name, episode_id)] = run_sync([episode_id], kind="burst", sonarr=name)
+                for ids in due:  # a series' episodes out together: one job
+                    ids = [i for i in ids if not ((run := burst_runs.get((name, i))) and run.is_alive())  # the previous try is over
+                           and not await asyncio.to_thread(burst_failed, i, name)]
+                    if not ids or (sonarr_sync.SETTINGS.get("download_window_bursts") and not sonarr_sync.in_download_window()):
+                        continue  # chosen in Automation: the release-time tries keep to the window too
+                    run = run_sync(ids, kind="burst", sonarr=name)
+                    burst_runs.update({(name, i): run for i in ids})
         except Exception as e:  # Sonarr down for a moment: try again next round
             print(f"Release watch: {e}", flush=True)
         await asyncio.sleep(float(sonarr_sync.SETTINGS["burst_every_seconds"]))
